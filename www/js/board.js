@@ -33,6 +33,7 @@ export class Board {
     this.palette = { colors: ['#5ee29a', '#2bb673'], board: '#16213f' };
     this.effects = [];
     this.particles = [];
+    this.shockwaves = [];
     this.floaters = [];
     this.hint = null;
     this.pointer = null;
@@ -52,6 +53,7 @@ export class Board {
     this.t = 0;
     // Cap at 2x: 3x canvases on 8x8 boards cost a lot of fill-rate on mid-range phones for no visible gain.
     this.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    this.flightLayer = document.getElementById('flight-layer');
 
     canvas.addEventListener('pointerdown', e => this.onPointer(e));
     canvas.addEventListener('contextmenu', e => e.preventDefault());   // no long-press menu on Android
@@ -61,9 +63,11 @@ export class Board {
   load(level, palette) {
     this.level = level;
     this.palette = palette;
+    if (this.flightLayer) this.flightLayer.innerHTML = '';
     this.grid = level.grid.map(c => (c ? { ...c } : null));
     this.effects = [];
     this.particles = [];
+    this.shockwaves = [];
     this.floaters = [];
     this.hint = null;
     this.pointer = null;
@@ -147,6 +151,10 @@ export class Board {
     this.canvas.style.height = this.cssH + 'px';
     this.canvas.width = Math.round(this.cssW * this.dpr);
     this.canvas.height = Math.round(this.cssH * this.dpr);
+    if (this.flightLayer) {
+      this.flightLayer.style.width = this.cssW + 'px';
+      this.flightLayer.style.height = this.cssH + 'px';
+    }
     this.sprites = {};
     this.buildBackground();
     this.draw(0);
@@ -193,7 +201,7 @@ export class Board {
   // True while something on the board is still moving. When nothing is, the
   // frame loop parks itself so an idle board costs no CPU or battery.
   needsFrame() {
-    return this.spawnT < 1.2 || this.effects.length > 0 || this.particles.length > 0 || this.floaters.length > 0 ||
+    return this.spawnT < 1.2 || this.effects.length > 0 || this.particles.length > 0 || this.shockwaves.length > 0 || this.floaters.length > 0 ||
       (this.hint && this.hint.t < 4) || this.pointer != null || this.shake > 0 || this.hurt > 0 || this.glow > 0 ||
       this.sweepT != null || this.lastIdx >= 0;
   }
@@ -215,7 +223,13 @@ export class Board {
     };
     requestAnimationFrame(loop);
   }
-  stop() { this.running = false; this.active = false; clearInterval(this.sweepTimer); this.sweepTimer = null; }
+  stop() {
+    this.running = false;
+    this.active = false;
+    clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
+    if (this.flightLayer) this.flightLayer.innerHTML = '';
+  }
   wake() { if (this.active) this.start(); }
   setPointer(idx) { this.pointer = idx; this.pointerT = 0; this.wake(); }
 
@@ -292,14 +306,69 @@ export class Board {
     if (!c) return;
     const { w, h } = this.level;
     const x = idx % w, y = Math.floor(idx / w);
-    const path = tracePath(this.grid, w, h, x, y, c.dir);
-    const dist = path.len + 2;
+    this.spawnFlyingArrow(x, y, c);
     this.grid[idx] = null;
-    this.effects.push({ type: 'fly', x, y, dir: c.dir, dist, t: 0, dur: 0.22 + dist * 0.028, trail: 0, key: !!c.key });
+    this.impactBurst(x, y, { key: !!c.key });
     if (c.key) this.unlockAll();
     this.revealAround(idx);
     this.updateLast();
     this.events.onTap({ type: 'fly', idx, x, y, remaining: this.remaining(), free, key: !!c.key });
+  }
+
+  spawnFlyingArrow(x, y, cellData) {
+    if (!this.flightLayer) return;
+    const g = this.geo();
+    const [c1, c2] = this.palette.colors;
+    const top1 = cellData.key ? (this.palette.keyColors ? this.palette.keyColors[0] : '#fff1b8') : shade(c1, 0.25);
+    const top2 = cellData.key ? (this.palette.keyColors ? this.palette.keyColors[1] : '#ffb703') : c2;
+    const front = cellData.key ? (this.palette.keyColors ? this.palette.keyColors[2] : '#8a5a00') : shade(c2, -0.45);
+    const chev = cellData.key ? '#5a3a00' : (this.palette.chevron || '#ffffff');
+    const glow = this.palette.glow || 'transparent';
+
+    const cx = this.pad + (x + 0.5) * this.cell;
+    const cy = this.pad + (y + 0.5) * this.cell - this.depth / 2;
+    const left = cx - g.s / 2;
+    const top = cy - g.s / 2;
+
+    const el = document.createElement('div');
+    el.className = `flying-arrow fly-dir-${cellData.dir}`;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+    el.style.setProperty('--tile-top1', top1);
+    el.style.setProperty('--tile-top2', top2);
+    el.style.setProperty('--tile-front', front);
+    el.style.setProperty('--tile-chev', chev);
+    el.style.setProperty('--tile-glow', glow);
+    el.style.setProperty('--arrow-s', `${g.s}px`);
+    el.style.setProperty('--arrow-d', `${g.d}px`);
+    el.style.setProperty('--arrow-r', `${g.r}px`);
+
+    let badges = '';
+    if (cellData.key) {
+      badges += `<svg class="flying-key-badge" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+    }
+    if (cellData.link) {
+      const linkCol = LINK_COLORS[(cellData.link - 1) % LINK_COLORS.length];
+      badges += `<div class="flying-link-badge" style="--link-color:${linkCol}"></div>`;
+    }
+
+    el.innerHTML = `
+      <div class="arrow-gloss"></div>
+      <div class="arrow-trail">
+        <div class="trail-glow"></div>
+        <i class="trail-line line-1"></i>
+        <i class="trail-line line-2"></i>
+        <i class="trail-line line-3"></i>
+      </div>
+      <svg class="flying-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 16 L12 8 L20 16" />
+      </svg>
+      ${badges}
+    `;
+
+    el.addEventListener('animationend', () => el.remove());
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 600);
+    this.flightLayer.appendChild(el);
   }
 
   unlockAll() {
@@ -334,6 +403,56 @@ export class Board {
     this.floaters.push({ x, y: y - this.depth, text, color, t: 0 });
   }
 
+  impactBurst(cx, cy, opts = {}) {
+    const px = this.pad + (cx + 0.5) * this.cell;
+    const py = this.pad + (cy + 0.5) * this.cell - this.depth / 2;
+    const isKey = !!opts.key;
+    const [c1, c2] = this.palette.colors;
+    const maxR = this.cell * 0.72;
+
+    // 1. Radiant Shockwave Ring
+    this.shockwaves.push({
+      x: px,
+      y: py,
+      r0: 4,
+      rMax: maxR,
+      t: 0,
+      dur: 0.32,
+      color: isKey ? '#ffd166' : c1,
+      glowColor: isKey ? 'rgba(255,224,138,0.75)' : (this.palette.glow || 'rgba(255,255,255,0.75)'),
+    });
+
+    // 2. Sparkling Diamond Shards (18-24 particles)
+    const count = 18 + Math.floor(Math.random() * 7);
+    const goldPalette = ['#ffd166', '#ffe08a', '#ffb703', '#ffffff'];
+    const themePalette = [shade(c1, 0.35), c1, c2, '#ffffff', '#ffd166'];
+    const palette = isKey ? goldPalette : themePalette;
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const speed = 90 + Math.random() * 190;
+      const size = 3.5 + Math.random() * 4.5;
+      const life = 0.45 + Math.random() * 0.3;
+      const color = palette[Math.floor(Math.random() * palette.length)];
+
+      this.particles.push({
+        shape: 'diamond',
+        x: px,
+        y: py,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        size,
+        life,
+        t: 0,
+        color,
+        angle: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 12,
+      });
+    }
+
+    this.wake();
+  }
+
   burst(cx, cy, color, n, speed = 1) {
     const px = this.pad + (cx + 0.5) * this.cell, py = this.pad + (cy + 0.5) * this.cell - this.depth / 2;
     for (let i = 0; i < n; i++) {
@@ -361,37 +480,32 @@ export class Board {
     if (this.glow > 0) this.glow = Math.max(0, this.glow - dt);
     if (this.hint) this.hint.t += dt;
 
-    for (const e of this.effects) {
-      e.t += dt;
-      if (e.type === 'fly') {
-        e.trail += dt;
-        if (e.trail > 0.03 && e.t > 0.08) {
-          e.trail = 0;
-          const p = this.flyProgress(e);
-          const px = this.pad + (e.x + 0.5 + DX[e.dir] * p) * this.cell, py = this.pad + (e.y + 0.5 + DY[e.dir] * p) * this.cell - this.depth;
-          this.particles.push({ x: px, y: py, vx: -DX[e.dir] * 60 + (Math.random() - 0.5) * 40, vy: -DY[e.dir] * 60 + (Math.random() - 0.5) * 40, life: 0.35, t: 0, color: e.key ? '#ffd166' : this.palette.colors[0], size: 3 + Math.random() * 3 });
-        }
-      }
-    }
+    // shockwave expansion
+    for (const sw of this.shockwaves) sw.t += dt;
+    this.shockwaves = this.shockwaves.filter(sw => sw.t < sw.dur);
+
+    for (const e of this.effects) e.t += dt;
     const life = { bounce: 0.32, flash: 0.4, crack: 0.3, spin: 0.25, wiggle: 0.3, unlock: 0.4, reveal: 0.4 };
-    this.effects = this.effects.filter(e => (e.type === 'fly' ? e.t < e.dur : e.t < life[e.type]));
+    this.effects = this.effects.filter(e => e.t < (life[e.type] || 0.35));
 
     for (const p of this.particles) {
       p.t += dt;
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vy += (p.rect ? 240 : 300) * dt;
-      p.vx *= 0.98;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.shape === 'diamond') {
+        p.vx *= 0.93;
+        p.vy = (p.vy + 70 * dt) * 0.93;
+        p.angle += p.spin * dt;
+      } else {
+        p.vy += (p.rect ? 240 : 300) * dt;
+        p.vx *= 0.98;
+      }
     }
     this.particles = this.particles.filter(p => p.t < p.life);
     for (const f of this.floaters) { f.t += dt; f.y -= 40 * dt; }
     this.floaters = this.floaters.filter(f => f.t < 0.9);
   }
 
-  // Flying tiles lift for the first 80 ms, then accelerate away.
-  flyProgress(e) {
-    const t = Math.max(0, (e.t - 0.08) / (e.dur - 0.08));
-    return easeInCubic(Math.min(1, t)) * e.dist;
-  }
 
   // ---------- sprite cache ----------
   sprite(key, w, h, drawFn) {
@@ -625,28 +739,61 @@ export class Board {
       ctx.restore();
     }
 
-    // ----- flying tiles (lift, then zoom off, clipped to the slab) -----
-    for (const e of this.effects) {
-      if (e.type !== 'fly') continue;
-      const p = this.flyProgress(e);
-      const lift = Math.min(1, e.t / 0.08);
-      const cx = pad + (e.x + 0.5 + DX[e.dir] * p) * cell, cy = pad + (e.y + 0.5 + DY[e.dir] * p) * cell - lift * d * 0.8;
+    // ----- shockwave rings -----
+    for (const sw of this.shockwaves) {
+      const prog = Math.min(1, sw.t / sw.dur);
+      const ease = easeOutCubic(prog);
+      const r = sw.r0 + (sw.rMax - sw.r0) * ease;
+      const alpha = (1 - prog) * 0.85;
+      const lw = Math.max(0.6, (1 - prog) * 3.6);
+
       ctx.save();
-      roundRect(ctx, 0, 0, this.cssW, surfH, 24); ctx.clip();
-      ctx.translate(cx, cy);
-      const stretch = 1 + Math.min(0.5, p * 0.12);
-      ctx.scale(1 + lift * 0.12, 1 + lift * 0.12);
-      if (e.dir === 1 || e.dir === 3) ctx.scale(stretch, 1 / stretch); else ctx.scale(1 / stretch, stretch);
-      this.drawTile(ctx, { kind: ARROW, dir: e.dir, key: e.key }, e.dir * Math.PI / 2, 0, true);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+      ctx.strokeStyle = sw.color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+
+      // Inner subtle glow ring
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, Math.max(1, r - 2), 0, Math.PI * 2);
+      ctx.strokeStyle = sw.glowColor;
+      ctx.globalAlpha = alpha * 0.6;
+      ctx.lineWidth = lw * 0.7;
+      ctx.stroke();
       ctx.restore();
     }
 
-    // ----- particles -----
+    // ----- particles (sparkling diamond shards + dots/confetti) -----
     for (const p of this.particles) {
       const a = 1 - p.t / p.life;
       ctx.globalAlpha = Math.max(0, a);
       ctx.fillStyle = p.color;
-      if (p.rect) {
+
+      if (p.shape === 'diamond') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        const sz = p.size * (0.6 + 0.4 * a);
+        ctx.beginPath();
+        ctx.moveTo(0, -sz);
+        ctx.lineTo(sz * 0.4, 0);
+        ctx.lineTo(0, sz);
+        ctx.lineTo(-sz * 0.4, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Bright core highlight on larger shards
+        if (sz > 3.8) {
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = Math.max(0, a * 0.85);
+          ctx.beginPath();
+          ctx.arc(0, 0, sz * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (p.rect) {
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.t * p.spin);
         ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore();
       } else {

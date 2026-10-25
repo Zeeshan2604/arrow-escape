@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Arrow Escape app icon: a tile board with one arrow shooting off it (exactly what the game is). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b3d84"/>
+      <stop offset="1" stop-color="#0a0f28"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.15" r="0.75">
+      <stop offset="0" stop-color="#5a86ff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#5a86ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="slabTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#27386d"/>
+      <stop offset="1" stop-color="#121b3c"/>
+    </linearGradient>
+    <linearGradient id="slabEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e1636"/>
+      <stop offset="1" stop-color="#04071a"/>
+    </linearGradient>
+    <linearGradient id="slot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#03050f" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#0b1130" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="tileTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9cf7c6"/>
+      <stop offset="0.5" stop-color="#4fd892"/>
+      <stop offset="1" stop-color="#1fa062"/>
+    </linearGradient>
+    <linearGradient id="tileFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#157a4a"/>
+      <stop offset="1" stop-color="#0b4a2c"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9cf7c6" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9cf7c6" stop-opacity="0.9"/>
+    </linearGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="22" stdDeviation="16" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+    <filter id="slabShadow" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="30" stdDeviation="26" flood-color="#000000" flood-opacity="0.6"/>
+    </filter>
+    <filter id="glowf" x="-60%" y="-60%" width="220%" height="220%">
+      <feDropShadow dx="0" dy="0" stdDeviation="24" flood-color="#9cf7c6" flood-opacity="0.8"/>
+      <feDropShadow dx="0" dy="18" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- One extruded tile, 224x224 top face, 30px deep, origin at its top-left corner -->
+    <g id="tile">
+      <rect x="0" y="30" width="224" height="224" rx="46" fill="url(#tileFront)"/>
+      <rect x="0" y="0" width="224" height="224" rx="46" fill="url(#tileTop)"/>
+      <path d="M46 0 H178 A46 46 0 0 1 224 46 V112 H0 V46 A46 46 0 0 1 46 0 Z" fill="url(#gloss)"/>
+      <rect x="2" y="2" width="220" height="220" rx="44" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="3"/>
+    </g>
+    <!-- Embossed chevron pointing up, centred on (0,0) -->
+    <g id="chev">
+      <path d="M-60 28 L0 -32 L60 28" fill="none" stroke="#000000" stroke-opacity="0.3" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 5)"/>
+      <path d="M-60 28 L0 -32 L60 28" fill="none" stroke="#ffffff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path id="spark" d="M0 -20 L5 -5 L20 0 L5 5 L0 20 L-5 5 L-20 0 L-5 -5 Z" fill="#ffffff"/>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="224" fill="url(#glow)"/>
+
+  <!-- Everything inside is scaled toward the centre so adaptive-icon masks keep it visible -->
+  <g transform="translate(512 512) scale(0.88) translate(-512 -512)">
+    <!-- board slab -->
+    <g filter="url(#slabShadow)">
+      <rect x="216" y="380" width="592" height="592" rx="54" fill="url(#slabEdge)"/>
+    </g>
+    <rect x="216" y="352" width="592" height="592" rx="54" fill="url(#slabTop)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="3"/>
+
+    <!-- recessed slots (2 x 2) -->
+    <rect x="260" y="396" width="240" height="240" rx="46" fill="url(#slot)"/>
+    <rect x="524" y="396" width="240" height="240" rx="46" fill="url(#slot)"/>
+    <rect x="260" y="660" width="240" height="240" rx="46" fill="url(#slot)"/>
+    <rect x="524" y="660" width="240" height="240" rx="46" fill="url(#slot)"/>
+
+    <!-- motion trail from the empty top-right slot -->
+    <rect x="532" y="300" width="224" height="224" rx="46" fill="#9cf7c6" opacity="0.10"/>
+    <rect x="532" y="230" width="224" height="224" rx="46" fill="#9cf7c6" opacity="0.18"/>
+    <rect x="532" y="160" width="224" height="224" rx="46" fill="#9cf7c6" opacity="0.28"/>
+    <rect x="500" y="300" width="14" height="150" rx="7" fill="url(#trail)" transform="rotate(180 507 375)" opacity="0.9"/>
+    <rect x="774" y="330" width="14" height="110" rx="7" fill="url(#trail)" transform="rotate(180 781 385)" opacity="0.7"/>
+
+    <!-- three tiles still on the board -->
+    <g filter="url(#shadow)">
+      <use xlink:href="#tile" x="268" y="382"/>
+      <use xlink:href="#tile" x="268" y="646"/>
+      <use xlink:href="#tile" x="532" y="646"/>
+    </g>
+    <use xlink:href="#chev" transform="translate(380 494) rotate(90)"/>
+    <use xlink:href="#chev" transform="translate(380 758)"/>
+    <use xlink:href="#chev" transform="translate(644 758) rotate(-90)"/>
+
+    <!-- the escaping tile, lifted and glowing -->
+    <g filter="url(#glowf)">
+      <use xlink:href="#tile" x="532" y="86"/>
+    </g>
+    <use xlink:href="#chev" transform="translate(644 198)"/>
+
+    <!-- sparkles -->
+    <use xlink:href="#spark" transform="translate(478 128) scale(1.1)" opacity="0.95"/>
+    <use xlink:href="#spark" transform="translate(822 262) scale(0.75)" opacity="0.85"/>
+    <use xlink:href="#spark" transform="translate(812 74) scale(0.55)" opacity="0.8"/>
+  </g>
+</svg>

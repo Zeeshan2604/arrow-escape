@@ -1,0 +1,8 @@
+{
+  "name": "Arrow Escape",
+  "description": "Tap away arrow puzzle game - clear boards, beat daily challenges, unlock chapters and themes.",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
