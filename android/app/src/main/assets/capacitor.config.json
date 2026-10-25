@@ -1,0 +1,10 @@
+{
+	"appId": "com.zee.arrowescape",
+	"appName": "Arrow Escape",
+	"webDir": "www",
+	"backgroundColor": "#0f1630",
+	"android": {
+		"allowMixedContent": false,
+		"backgroundColor": "#0f1630"
+	}
+}

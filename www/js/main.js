@@ -21,7 +21,52 @@ const starRow = (n, total = 3) => Array.from({ length: total }, (_, i) => ic('st
 // Browsers only allow vibration after a real user gesture.
 let gestured = false;
 document.addEventListener('pointerdown', () => { gestured = true; }, { once: true, capture: true });
-const vibrate = (ms) => { if (!gestured || Save.get().haptics === false) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* ignore */ } };
+
+export const Haptics = {
+  isAvailable() {
+    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  },
+  trigger(pattern) {
+    if (!gestured || Save.get().haptics === false) return;
+    try {
+      if (this.isAvailable()) navigator.vibrate(pattern);
+    } catch (e) {
+      /* ignore */
+    }
+  },
+  // Successful arrow clear with subtle micro-tick & escalating streak/key feedback
+  clear({ combo = 1, isKey = false, isFree = false } = {}) {
+    if (isKey) {
+      // Key unlock: distinctive two-beat mechanical tumbler pulse
+      this.trigger([15, 40, 25]);
+    } else if (isFree) {
+      // Linked partner auto-clearing
+      this.trigger(12);
+    } else if (combo >= 5) {
+      // High combo: energetic double-pulse
+      this.trigger([12, 30, 15]);
+    } else if (combo >= 3) {
+      // Building streak: slightly firmer click
+      this.trigger(14);
+    } else {
+      // Subtle micro-tick (10ms pulse)
+      this.trigger(10);
+    }
+  },
+  comboMilestone() {
+    this.trigger([15, 25, 25]);
+  },
+  blocked() {
+    this.trigger([25, 30, 25]);
+  },
+  win() {
+    this.trigger([25, 50, 25, 50, 60]);
+  },
+  preview() {
+    this.trigger(15);
+  }
+};
+const vibrate = (pattern) => Haptics.trigger(pattern);
 // Music mood per chapter pair: calm, cool, bright, dark, space.
 const moodFor = (chapter) => Math.min(4, Math.floor(chapter / 2));
 
@@ -39,6 +84,7 @@ function show(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
   clearInterval(homeTimer);
   if (name === 'home') { renderHome(); homeTimer = setInterval(renderHome, 1000); }
+  if (name === 'levels') renderLevels();
   if (name !== 'game') {
     board.stop(); hideCoach(); Music.stop();
     if (game.lost) { game.lost = false; Save.get().winStreak = 0; Save.commit(); }
@@ -84,6 +130,61 @@ function paletteFor(ch) {
     keyColors: theme.id === 'gold' ? ['#b9ffd9', '#2bb673', '#146b3f'] : null,
   };
 }
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function shadeHex(hex, t) {
+  if (!hex || !hex.startsWith('#')) return hex;
+  const [r, g, b] = hexToRgb(hex);
+  const target = t < 0 ? 0 : 255;
+  const factor = Math.abs(t);
+  const nr = Math.round(r + (target - r) * factor);
+  const ng = Math.round(g + (target - g) * factor);
+  const nb = Math.round(b + (target - b) * factor);
+  return `#${((1 << 24) + (nr << 16) + (ng << 8) + nb).toString(16).slice(1)}`;
+}
+
+export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
+  if (!el) return;
+  const ch = CHAPTERS[chapterIndex] || CHAPTERS[0];
+  const t = currentTheme || theme;
+
+  let bg = ch.baseBg || ch.bg;
+  let bg2 = ch.depthBg || ch.bg;
+  let glow1 = ch.glow1 || 'rgba(79,124,255,.20)';
+  let glow2 = ch.glow2 || 'rgba(255,107,107,.16)';
+
+  if (t.id === 'neon') {
+    bg = '#000000';
+    bg2 = ch.depthBg ? shadeHex(ch.depthBg, -0.45) : '#080d1e';
+    glow1 = ch.glow1 || 'rgba(123,255,234,0.30)';
+    glow2 = 'rgba(255,43,214,0.22)';
+  } else if (t.id === 'gold') {
+    bg = '#120608';
+    bg2 = ch.depthBg ? shadeHex(ch.depthBg, -0.3) : '#2a0f14';
+    glow1 = ch.glow1 || 'rgba(255,209,102,0.28)';
+    glow2 = 'rgba(201,148,26,0.24)';
+  } else if (t.id === 'ocean') {
+    bg = '#04101f';
+    bg2 = ch.depthBg ? shadeHex(ch.depthBg, -0.2) : '#0b2a4a';
+    glow1 = ch.glow1 || 'rgba(90,209,255,0.26)';
+    glow2 = 'rgba(30,144,255,0.22)';
+  } else if (t.id === 'candy') {
+    bg = '#1d0724';
+    bg2 = ch.depthBg ? shadeHex(ch.depthBg, -0.15) : '#3b1f52';
+    glow1 = ch.glow1 || 'rgba(255,143,208,0.26)';
+    glow2 = 'rgba(255,90,165,0.22)';
+  } else if (t.id === 'halloween') {
+    bg = '#0d0612';
+    bg2 = ch.depthBg ? shadeHex(ch.depthBg, -0.3) : '#2a0f3a';
+    glow1 = ch.glow1 || 'rgba(255,122,0,0.26)';
+    glow2 = 'rgba(138,60,255,0.22)';
+  }
+
+  el.style.setProperty('--bg', bg);
+  el.style.setProperty('--bg2', bg2);
+  el.style.setProperty('--ch-glow1', glow1);
+  el.style.setProperty('--ch-glow2', glow2);
+}
+
 function applyTheme(id) {
   theme = themeById(id);
   const root = document.documentElement.style;
@@ -97,8 +198,9 @@ function applyTheme(id) {
   if (game.data) {
     const ch = CHAPTERS[game.data.chapter];
     board.setPalette(paletteFor(ch));
-    $('screen-game').style.setProperty('--bg2', theme.board ? theme.vars['--bg2'] : ch.bg);
+    applyChapterAtmosphere($('screen-game'), game.data.chapter, theme);
   }
+  applyChapterAtmosphere($('screen-levels'), viewChapter, theme);
 }
 let armedTheme = null;
 function renderThemes() {
@@ -402,7 +504,13 @@ $('set-music').addEventListener('click', () => {
   renderSettings();
   if (Music.isEnabled() && document.querySelector('.screen.active').id === 'screen-game') Music.start(moodFor(game.data ? game.data.chapter : 0));
 });
-$('set-haptics').addEventListener('click', () => { Save.setHaptics(Save.get().haptics === false); Sound.tap(); renderSettings(); vibrate(20); });
+$('set-haptics').addEventListener('click', () => {
+  const willBeOn = Save.get().haptics === false;
+  Save.setHaptics(willBeOn);
+  Sound.tap();
+  renderSettings();
+  if (willBeOn) Haptics.preview();
+});
 $('set-reset').addEventListener('click', () => {
   const b = $('set-reset');
   if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'Tap again to erase everything'; return; }
@@ -423,6 +531,7 @@ document.addEventListener('visibilitychange', () => {
 let viewChapter = 0;
 function renderLevels() {
   const ch = CHAPTERS[viewChapter];
+  applyChapterAtmosphere($('screen-levels'), viewChapter, theme);
   $('chapter-name').textContent = `Chapter ${viewChapter + 1} · ${ch.name}`;
   $('chapter-sub').textContent = ch.intro;
   $('chapter-dots').innerHTML = CHAPTERS.map((_, i) => `<i class="${i === viewChapter ? 'on' : ''}"></i>`).join('');
@@ -467,7 +576,7 @@ const board = new Board($('board'), {
       board.float(r.idx, r.key ? `KEY +${pts}` : `+${pts}`, r.free ? '#a8ff6b' : (game.combo >= 3 ? '#ffd166' : '#ffffff'));
       Sound.fly(game.combo);
       if (r.free) Sound.link();
-      vibrate(8);
+      Haptics.clear({ combo: game.combo, isKey: !!r.key, isFree: !!r.free });
       if (game.combo >= 2 && !r.free) showCombo(game.combo);
       if (!r.free) spendMove();
       renderScore();
@@ -479,7 +588,7 @@ const board = new Board($('board'), {
       if (!coachForgives()) { game.mistakes++; renderHudStars(true); }
       game.combo = 0;
       Sound.blocked();
-      vibrate(40);
+      Haptics.blocked();
       spendMove();
     } else if (r.type === 'spin') {
       Sound.spin();
@@ -556,7 +665,7 @@ function showCombo(n) {
     board.glow = 0.6;
     board.wake();
     Sound.milestone();
-    vibrate(20);
+    Haptics.comboMilestone();
   }
   clearTimeout(comboTimer);
   comboTimer = setTimeout(() => el.classList.remove('show', 'big'), 900);
@@ -587,7 +696,7 @@ function beginLevel(data, meta) {
   const ch = CHAPTERS[data.chapter];
   $('game-level-label').textContent = meta.title;
   $('game-chapter-label').textContent = `${meta.subtitle} · ${data.w}×${data.h}`;
-  $('screen-game').style.setProperty('--bg2', theme.board ? theme.vars['--bg2'] : ch.bg);
+  applyChapterAtmosphere($('screen-game'), data.chapter, theme);
   $('overlay').classList.add('hidden');
   $('intro').classList.add('hidden');
   $('confirm').classList.add('hidden');
@@ -758,7 +867,7 @@ function win() {
   Music.duck(2.5);
   Sound.win();
   board.confetti();
-  vibrate([25, 50, 25, 50, 60]);
+  Haptics.win();
   const last = !game.daily && game.level >= TOTAL_LEVELS;
   $('overlay-title').textContent = game.daily ? 'Daily Complete!' : last ? 'You beat the game!' : isLast ? 'Chapter Complete!' : (stars === 3 ? 'Perfect!' : 'Level Complete!');
   $('overlay-msg').innerHTML = `Score <b>${game.score}</b>${newBest ? ' · New best!' : ` · Best ${best}`}<br>${game.moves} move${game.moves === 1 ? '' : 's'} to spare · ${fmtTime(elapsed)}` + (game.mistakes ? ` · ${game.mistakes} miss${game.mistakes === 1 ? '' : 'es'}` : '');
@@ -921,6 +1030,13 @@ $('choice-ad').addEventListener('click', async () => {
 });
 
 // ---------- boot ----------
+Save.onTamper((reason) => {
+  setTimeout(() => {
+    toast(`${ic('flame')}Save data integrity check failed. Safe progress restored.`, true);
+  }, 450);
+});
+
+await Save.init();
 Sound.setEnabled(Save.get().sound !== false);
 Music.setEnabled(Save.get().music !== false);
 history.replaceState(null, '');   // a reload must not inherit a stale screen entry
@@ -930,4 +1046,4 @@ Ads.init({ onBannerHeight: h => document.documentElement.style.setProperty('--ad
 show('home');                     // also runs the daily login check
 window.addEventListener('keydown', e => { if (e.key === 'Escape') show('home'); });
 // Expose for quick console debugging during development.
-window.__arrow = { startLevel, startDaily, generateLevel, generateDaily, Save, board, game, Sound, Music, Ads, showReward, openTrophies, openThemes, applyTheme, THEMES, ACH };
+window.__arrow = { startLevel, startDaily, generateLevel, generateDaily, Save, board, game, Sound, Music, Ads, Haptics, showReward, openTrophies, openThemes, applyTheme, THEMES, ACH };
