@@ -1,0 +1,21 @@
+{
+  "name": "arrow-escape",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Arrow Escape - tap-away arrow puzzle game",
+  "scripts": {
+    "serve": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/serve.ps1 -Port 8090",
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "apk": "cd android && gradlew.bat assembleDebug",
+    "aab": "cd android && gradlew.bat bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^7.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0"
+  }
+}

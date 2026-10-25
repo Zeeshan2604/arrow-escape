@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Arrow Escape icon export</title>
+  <style>
+    body { font-family: "Segoe UI", Roboto, sans-serif; background: #0f1630; color: #f4f6ff; margin: 0; padding: 24px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { color: #9aa5d1; margin: 0 0 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+    .item { text-align: center; }
+    canvas { background: repeating-conic-gradient(#1a2350 0 25%, #141b3d 0 50%) 0 0 / 24px 24px; border-radius: 12px; display: block; margin: 0 auto 8px; }
+    a { color: #ffd166; font-weight: 700; }
+    .mask { position: relative; display: inline-block; }
+    .mask::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(15,22,48,.85); pointer-events: none; }
+  </style>
+</head>
+<body>
+  <h1>Arrow Escape icon export</h1>
+  <p>Right-click a canvas or use the download links. 512 px is what Google Play and Android Studio's Image Asset tool need. The circle preview shows how an adaptive icon mask crops it.</p>
+  <div class="row" id="row"></div>
+  <script>
+    const sizes = [512, 192, 96, 48];
+    const img = new Image();
+    img.onload = () => {
+      const row = document.getElementById('row');
+      for (const s of sizes) {
+        const item = document.createElement('div'); item.className = 'item';
+        const cv = document.createElement('canvas'); cv.width = s; cv.height = s;
+        const shown = Math.min(s, 256); cv.style.width = cv.style.height = shown + 'px';
+        cv.getContext('2d').drawImage(img, 0, 0, s, s);
+        const a = document.createElement('a');
+        a.download = `icon-${s}.png`; a.href = cv.toDataURL('image/png'); a.textContent = `Download ${s}×${s}`;
+        item.append(cv, a); row.append(item);
+      }
+      // adaptive mask preview
+      const item = document.createElement('div'); item.className = 'item';
+      const wrap = document.createElement('div'); wrap.className = 'mask';
+      const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.style.width = cv.style.height = '256px';
+      cv.getContext('2d').drawImage(img, 0, 0, 512, 512);
+      wrap.append(cv); item.append(wrap, document.createTextNode('Adaptive mask preview'));
+      row.append(item);
+    };
+    img.src = '/icon.svg';
+  </script>
+</body>
+</html>

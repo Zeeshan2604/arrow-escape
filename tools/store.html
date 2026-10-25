@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Arrow Escape store images</title>
+  <style>
+    body { font-family: "Segoe UI", Roboto, sans-serif; background: #0f1630; color: #f4f6ff; margin: 0; padding: 24px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { color: #9aa5d1; margin: 0 0 18px; }
+    .row { display: flex; flex-wrap: wrap; gap: 18px; }
+    .item { text-align: center; }
+    canvas { display: block; margin: 0 auto 8px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    a, button { color: #ffd166; font-weight: 700; }
+    button { background: #27336b; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer; margin-bottom: 18px; }
+    #hidden { position: absolute; left: -5000px; top: 0; }
+  </style>
+</head>
+<body>
+  <h1>Arrow Escape store images</h1>
+  <p>Six phone screenshots (1080x1920) and the feature graphic (1024x500). Use the download links, or press Save to write them into <code>assets/store/</code> through the dev server.</p>
+  <button id="save">Save all to assets/store/</button> <span id="status"></span>
+  <div class="row" id="row"></div>
+  <div id="hidden"></div>
+
+  <script type="module">
+    import { Board } from '/js/board.js';
+    import { generateLevel, generateDaily } from '/js/levelgen.js';
+    import { CHAPTERS } from '/js/chapters.js';
+    import { themeById } from '/js/themes.js';
+
+    const W = 1080, H = 1920;
+    const FONT = '"Segoe UI", Roboto, Arial, sans-serif';
+    const hidden = document.getElementById('hidden');
+    const icon = new Image(); icon.src = '/icon.svg';
+    await icon.decode();
+
+    // ---------- helpers ----------
+    function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+    function text(c, s, x, y, size, weight = 900, color = '#fff', align = 'center', shadow = true) {
+      c.font = `${weight} ${size}px ${FONT}`; c.textAlign = align; c.textBaseline = 'middle';
+      if (shadow) { c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 0; c.shadowOffsetY = Math.max(2, size * 0.06); }
+      c.fillStyle = color; c.fillText(s, x, y);
+      c.shadowColor = 'transparent'; c.shadowOffsetY = 0;
+    }
+    function gradText(c, s, x, y, size, from, to) {
+      c.font = `900 ${size}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(s).width;
+      const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, from); g.addColorStop(1, to);
+      c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowOffsetY = size * 0.06; c.fillStyle = g; c.fillText(s, x, y);
+      c.shadowColor = 'transparent'; c.shadowOffsetY = 0;
+    }
+    function bg(c, a, b, glow) {
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, a); g.addColorStop(1, b);
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      const r = c.createRadialGradient(W / 2, 260, 40, W / 2, 260, 900); r.addColorStop(0, glow); r.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = r; c.fillRect(0, 0, W, H);
+      // faint floating tiles
+      const seed = [[120, 1500, 30], [960, 1380, -20], [80, 760, 15], [1000, 620, -35], [150, 300, 20], [940, 240, -15]];
+      for (const [x, y, rot] of seed) {
+        c.save(); c.translate(x, y); c.rotate(rot * Math.PI / 180); c.globalAlpha = 0.08;
+        rr(c, -60, -60, 120, 120, 28); c.fillStyle = '#ffffff'; c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 14; c.lineCap = 'round'; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(-28, 16); c.lineTo(0, -16); c.lineTo(28, 16); c.stroke();
+        c.restore();
+      }
+    }
+    function pill(c, x, y, w, h, label, fill = 'rgba(0,0,0,.35)', color = '#fff', size = 30) {
+      rr(c, x, y, w, h, h / 2); c.fillStyle = fill; c.fill();
+      text(c, label, x + w / 2, y + h / 2 + 1, size, 800, color, 'center', false);
+    }
+    function button3d(c, x, y, w, h, label, top, bottom, side, color) {
+      rr(c, x, y + 8, w, h, h / 2); c.fillStyle = side; c.fill();
+      const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, top); g.addColorStop(1, bottom);
+      rr(c, x, y, w, h, h / 2); c.fillStyle = g; c.fill();
+      text(c, label, x + w / 2, y + h / 2 + 1, 34, 800, color, 'center', false);
+    }
+    function coin(c, x, y, r) {
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = '#ffd166'; c.fill(); c.lineWidth = r * 0.22; c.strokeStyle = '#b86f00'; c.stroke();
+      c.beginPath(); c.arc(x, y, r * 0.6, 0, Math.PI * 2); c.lineWidth = r * 0.16; c.stroke();
+    }
+    function star(c, x, y, r, color = '#ffd166') {
+      c.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5; const rr2 = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+      c.closePath(); c.fillStyle = color; c.fill();
+    }
+
+    // Render a level with the real Board class at a chosen tile size.
+    function renderBoard(level, palette, cell, fly) {
+      const wrap = document.createElement('div'); wrap.style.width = '2000px'; wrap.style.height = '2000px';
+      const cv = document.createElement('canvas'); wrap.appendChild(cv); hidden.appendChild(wrap);
+      const b = new Board(cv, { onTap() {} });
+      b.dpr = 1;
+      b.load(level, palette);
+      // custom layout (the game caps tiles at 88px; store art wants bigger)
+      const pad = 16, slab = 18;
+      b.cell = cell; b.pad = pad; b.slab = slab; b.depth = Math.max(4, Math.round(cell * 0.14));
+      b.cssW = cell * level.w + pad * 2; b.cssH = cell * level.h + pad * 2 + slab;
+      cv.width = b.cssW; cv.height = b.cssH; b.sprites = {}; b.buildBackground();
+      b.spawnT = 1.2; b.t = 0.4;
+      if (fly) {
+        // pop one arrow off the board mid-flight with a trail
+        const idx = b.freeArrows().find(i => !b.grid[i].ice) ;
+        if (idx != null) {
+          const c0 = b.grid[idx]; const x = idx % level.w, y = Math.floor(idx / level.w);
+          b.grid[idx] = null; b.updateLast();
+          // t chosen so the tile sits halfway between two slots (clearly mid-flight), trail of fading dots behind it
+          b.effects.push({ type: 'fly', x, y, dir: c0.dir, dist: 3, t: 0.366, dur: 0.6, trail: 0, key: false });
+          const dx = [0, 1, 0, -1][c0.dir], dy = [-1, 0, 1, 0][c0.dir];
+          for (let i = 0; i < 8; i++) b.particles.push({ x: pad + (x + 0.5 + dx * (0.45 - i * 0.14)) * cell + (i % 2 ? 12 : -12) * (dy ? 1 : 0), y: pad + (y + 0.5 + dy * (0.45 - i * 0.14)) * cell - b.depth + (i % 2 ? 12 : -12) * (dx ? 1 : 0), vx: 0, vy: 0, life: 1, t: 0.1 + i * 0.09, color: palette.colors[0], size: 11 });
+        }
+      }
+      b.draw();
+      hidden.removeChild(wrap);
+      return cv;
+    }
+    const pal = (ch, theme) => theme ? { colors: theme.tile || ch.colors, board: theme.board || ch.board, chevron: theme.chev, glow: theme.id === 'neon' ? 'rgba(46,240,198,0.35)' : null } : { colors: ch.colors, board: ch.board, chevron: '#ffffff' };
+
+    // The app "screen" panel with HUD, a board and the action buttons.
+    function appScreen(c, x, y, w, h, boardCv, opts = {}) {
+      const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, opts.top || '#1a2350'); g.addColorStop(1, opts.bottom || '#0f1630');
+      c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 60; c.shadowOffsetY = 30;
+      rr(c, x, y, w, h, 56); c.fillStyle = g; c.fill(); c.restore();
+      rr(c, x, y, w, h, 56); c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 3; c.stroke();
+      // HUD
+      pill(c, x + 30, y + 34, 76, 76, '‹', 'rgba(255,255,255,.08)', '#fff', 44);
+      text(c, opts.title || 'Level 12', x + w / 2, y + 60, 38, 800);
+      text(c, opts.sub || 'Meadow · 5×5', x + w / 2, y + 104, 24, 600, '#9aa5d1');
+      pill(c, x + w - 190, y + 34, 160, 76, (opts.moves || 19) + '', 'rgba(0,0,0,.35)', '#fff', 36);
+      pill(c, x + 30, y + 132, 120, 54, (opts.score || 0) + '', 'rgba(0,0,0,.35)', '#ffd166', 26);
+      pill(c, x + 160, y + 132, 150, 54, (opts.coins || 320) + '', 'rgba(0,0,0,.35)', '#ffe08a', 26);
+      coin(c, x + 185, y + 159, 13);
+      for (let i = 0; i < 3; i++) star(c, x + w / 2 - 52 + i * 52, y + 160, 22, i < (opts.stars ?? 3) ? '#ffd166' : 'rgba(255,255,255,.18)');
+      // board centred in the remaining area
+      const areaY = y + 210, areaH = h - 210 - 170;
+      const scale = Math.min((w - 60) / boardCv.width, areaH / boardCv.height);
+      const bw = boardCv.width * scale, bh = boardCv.height * scale;
+      c.drawImage(boardCv, x + (w - bw) / 2, areaY + (areaH - bh) / 2, bw, bh);
+      // buttons
+      button3d(c, x + w / 2 - 320, y + h - 130, 290, 86, 'Restart', 'rgba(255,255,255,.14)', 'rgba(255,255,255,.06)', 'rgba(0,0,0,.5)', '#fff');
+      button3d(c, x + w / 2 + 30, y + h - 130, 290, 86, 'Hint  3', '#ffd166', '#ff9f1c', '#b86f00', '#2b1b00');
+    }
+    function headline(c, lines, sub, y = 170, accent = ['#ffb703', '#ff6b6b']) {
+      lines.forEach((l, i) => {
+        if (i === lines.length - 1 && lines.length > 1) gradText(c, l, W / 2, y + i * 104, 92, accent[0], accent[1]);
+        else text(c, l, W / 2, y + i * 104, 92, 900);
+      });
+      if (sub) text(c, sub, W / 2, y + lines.length * 104 + 10, 40, 600, '#c7cff0');
+    }
+
+    // ---------- the six screenshots ----------
+    const shots = [];
+    function make(name, draw) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; draw(cv.getContext('2d')); shots.push({ name, cv }); }
+
+    // 1. Hero
+    make('01-hero.png', (c) => {
+      bg(c, '#22306a', '#0b1026', 'rgba(79,124,255,.45)');
+      c.drawImage(icon, W / 2 - 110, 60, 220, 220);
+      headline(c, ['Tap. Fly.', 'Clear the board!'], 'The addictive arrow puzzle', 400);
+      const lv = generateLevel(7);
+      appScreen(c, 100, 640, 880, 1180, renderBoard(lv, pal(CHAPTERS[0]), 150, true), { title: 'Level 7', sub: 'Meadow · 5×5', moves: 18 });
+    });
+
+    // 2. Levels & chapters
+    make('02-levels.png', (c) => {
+      bg(c, '#1a2a5a', '#0b1026', 'rgba(94,226,154,.35)');
+      headline(c, ['200 levels', '10 chapters'], 'Every chapter brings a new twist');
+      const picks = [[15, 0], [65, 3], [150, 7]];
+      picks.forEach(([L, ch], i) => {
+        const cv = renderBoard(generateLevel(L), pal(CHAPTERS[ch]), 110, false);
+        const target = i === 1 ? 640 : 540;          // similar on-screen widths regardless of grid size
+        const s = target / cv.width;
+        const w = cv.width * s, h = cv.height * s;
+        c.save(); c.translate(W / 2 + (i - 1) * 300, 1130 + Math.abs(i - 1) * 60); c.rotate((i - 1) * 0.12);
+        c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 50; c.shadowOffsetY = 30;
+        c.drawImage(cv, -w / 2, -h / 2, w, h); c.restore();
+      });
+      ['Meadow', 'Canyon', 'Night'].forEach((n, i) => pill(c, W / 2 - 390 + i * 290, 1690, 240, 70, n, 'rgba(0,0,0,.4)', '#ffd166', 30));
+    });
+
+    // 3. Mechanics
+    make('03-mechanics.png', (c) => {
+      bg(c, '#171a45', '#0b0d26', 'rgba(195,181,255,.4)');
+      headline(c, ['Keys, ice, spinners', 'and hidden arrows'], 'New mechanics as you climb');
+      const lv = generateLevel(150);
+      appScreen(c, 100, 560, 880, 1260, renderBoard(lv, pal(CHAPTERS[7]), 100, false), { title: 'Level 150', sub: 'Night · 8×8', moves: 58, coins: 1140, top: '#171a45', bottom: '#0d1030' });
+    });
+
+    // 4. Daily challenge
+    make('04-daily.png', (c) => {
+      bg(c, '#3a2446', '#0f0a1a', 'rgba(255,183,3,.35)');
+      headline(c, ['A new challenge', 'every day'], 'Build your streak. Share your score.');
+      // daily card mock
+      c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 40; c.shadowOffsetY = 20;
+      rr(c, 120, 520, 840, 150, 40); const g = c.createLinearGradient(0, 520, 0, 670); g.addColorStop(0, 'rgba(255,120,80,.5)'); g.addColorStop(1, 'rgba(255,160,20,.35)'); c.fillStyle = g; c.fill(); c.restore();
+      rr(c, 120, 520, 840, 150, 40); c.strokeStyle = 'rgba(255,183,3,.5)'; c.lineWidth = 3; c.stroke();
+      text(c, 'Daily Challenge', 400, 572, 40, 900, '#fff', 'center');
+      text(c, 'Canyon difficulty · 12-day streak', 400, 624, 28, 600, '#ffe08a', 'center');
+      button3d(c, 790, 560, 140, 70, 'PLAY', '#ffd166', '#ff9f1c', '#b86f00', '#2b1b00');
+      const lv = generateDaily('2026-10-31', 70);
+      appScreen(c, 100, 720, 880, 1100, renderBoard(lv, pal(CHAPTERS[3]), 120, false), { title: 'Daily Challenge', sub: 'Oct 31 · Canyon difficulty', moves: 31, coins: 860, top: '#3a2446', bottom: '#1a0f24' });
+    });
+
+    // 5. Themes
+    make('05-themes.png', (c) => {
+      bg(c, '#2a0f3a', '#0d0612', 'rgba(255,122,0,.45)');
+      headline(c, ['Unlock', '6 themes'], 'Halloween, Neon, Candy, Ocean and Gold', 170, ['#ffb347', '#ff6a00']);
+      const combos = [['halloween', 6], ['neon', 7], ['candy', 4], ['gold', 9]];
+      combos.forEach(([id, ch], i) => {
+        const t = themeById(id);
+        const cv = renderBoard(generateLevel(ch * 20 + 8), pal(CHAPTERS[ch], t), 72, false);
+        const col = i % 2, row = Math.floor(i / 2);
+        const x = 110 + col * 440, y = 600 + row * 560;
+        c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 40; c.shadowOffsetY = 24;
+        rr(c, x, y, 420, 500, 44); const g = c.createLinearGradient(0, y, 0, y + 500); g.addColorStop(0, t.vars['--bg2']); g.addColorStop(1, t.vars['--bg']); c.fillStyle = g; c.fill(); c.restore();
+        const s = Math.min(380 / cv.width, 380 / cv.height); const w = cv.width * s, h = cv.height * s;
+        c.drawImage(cv, x + (420 - w) / 2, y + 30 + (380 - h) / 2, w, h);
+        pill(c, x + 60, y + 430, 300, 54, t.name, 'rgba(0,0,0,.4)', t.vars['--accent'], 28);
+      });
+    });
+
+    // 6. Rewards & trophies
+    make('06-rewards.png', (c) => {
+      bg(c, '#1f1a3a', '#0b0d26', 'rgba(255,209,102,.4)');
+      headline(c, ['Earn coins.', 'Collect trophies.'], '24 achievements and a reward every day');
+      // coins burst
+      [[200, 560], [880, 600], [300, 1700], [820, 1720], [540, 540]].forEach(([x, y], i) => coin(c, x, y, 34 + (i % 2) * 10));
+      // stats grid
+      const stats = [['73', 'Levels'], ['189', 'Stars'], ['2,450', 'Coins'], ['12d', 'Login streak'], ['9', 'Best run'], ['14', 'Dailies'], ['41', 'Perfect'], ['3h', 'Play time']];
+      c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 40; c.shadowOffsetY = 20;
+      rr(c, 100, 640, 880, 1180, 56); const g = c.createLinearGradient(0, 640, 0, 1820); g.addColorStop(0, '#27336b'); g.addColorStop(1, '#141b3d'); c.fillStyle = g; c.fill(); c.restore();
+      text(c, 'Trophies', 150, 720, 48, 900, '#fff', 'left');
+      stats.forEach(([v, l], i) => {
+        const x = 140 + (i % 4) * 205, y = 780 + Math.floor(i / 4) * 130;
+        rr(c, x, y, 185, 110, 22); c.fillStyle = 'rgba(0,0,0,.3)'; c.fill();
+        text(c, v, x + 92, y + 42, 36, 900, '#ffd166', 'center', false); text(c, l, x + 92, y + 84, 20, 600, '#9aa5d1', 'center', false);
+      });
+      const ach = [['First Flight', 'Complete your first level', 25, true], ['Rapid Fire', 'Reach a x8 combo', 60, true], ['Hat-trick', 'Win 3 levels in a row', 40, true], ['Key Holder', 'Reach the Candy chapter', 80, true], ['Night Owl', 'Reach the Night chapter', 120, false], ['Legend', 'Complete all 200 levels', 1000, false]];
+      ach.forEach(([n, d, r, on], i) => {
+        const y = 1070 + i * 118;
+        rr(c, 140, y, 800, 100, 26); c.fillStyle = on ? 'rgba(255,213,74,.14)' : 'rgba(255,255,255,.05)'; c.fill();
+        rr(c, 160, y + 18, 64, 64, 18); c.fillStyle = on ? '#ffb703' : 'rgba(0,0,0,.35)'; c.fill();
+        star(c, 192, y + 50, on ? 18 : 14, on ? '#3a2300' : '#5b6285');
+        text(c, n, 250, y + 36, 30, 800, on ? '#fff' : '#9aa5d1', 'left', false); text(c, d, 250, y + 72, 22, 600, '#9aa5d1', 'left', false);
+        coin(c, 850, y + 50, 14); text(c, r + '', 880, y + 50, 26, 800, '#ffe08a', 'left', false);
+      });
+    });
+
+    // 7. Feature graphic 1024x500
+    {
+      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 500; const c = cv.getContext('2d');
+      const g = c.createLinearGradient(0, 0, 1024, 500); g.addColorStop(0, '#2b3d84'); g.addColorStop(1, '#0a0f28'); c.fillStyle = g; c.fillRect(0, 0, 1024, 500);
+      const r = c.createRadialGradient(260, 250, 20, 260, 250, 420); r.addColorStop(0, 'rgba(90,134,255,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = r; c.fillRect(0, 0, 1024, 500);
+      c.save(); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 40; c.shadowOffsetY = 20; c.drawImage(icon, 70, 70, 360, 360); c.restore();
+      text(c, 'Arrow', 720, 170, 110, 900, '#fff', 'center');
+      gradText(c, 'Escape', 720, 285, 110, '#ffb703', '#ff6b6b');
+      text(c, 'Tap. Fly. Clear the board.', 720, 385, 38, 600, '#c7cff0');
+      // a few faint floating tiles for depth
+      [[960, 80, 20, .12], [890, 440, -15, .1], [520, 460, 10, .08]].forEach(([x, y, rot, a]) => {
+        c.save(); c.translate(x, y); c.rotate(rot * Math.PI / 180); c.globalAlpha = a;
+        rr(c, -40, -40, 80, 80, 20); c.fillStyle = '#ffffff'; c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 10; c.lineCap = 'round'; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(-18, 10); c.lineTo(0, -10); c.lineTo(18, 10); c.stroke(); c.restore();
+      });
+      shots.push({ name: 'feature-graphic-1024x500.png', cv });
+    }
+
+    // ---------- show + save ----------
+    const row = document.getElementById('row');
+    for (const s of shots) {
+      const item = document.createElement('div'); item.className = 'item';
+      const shown = s.cv.width === 1024 ? 512 : 270;
+      s.cv.style.width = shown + 'px';
+      const a = document.createElement('a'); a.download = s.name; a.href = s.cv.toDataURL('image/png'); a.textContent = s.name;
+      item.append(s.cv, a); row.append(item);
+    }
+    document.getElementById('save').onclick = async () => {
+      const st = document.getElementById('status'); st.textContent = 'saving…';
+      const out = [];
+      for (const s of shots) {
+        const blob = await new Promise(r => s.cv.toBlob(r, 'image/png'));
+        const res = await fetch('/upload?dir=store&name=' + s.name, { method: 'POST', body: blob });
+        out.push(await res.text());
+      }
+      st.textContent = out.join(' · ');
+      window.__saved = out;
+    };
+    window.__shots = shots;
+  </script>
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1630">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <title>Arrow Escape</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Icon symbols: 24x24, 2px round strokes, drawn once and reused everywhere -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <defs>
+      <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 2v4M8 2v4M3 10h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 14h3v3H8z" fill="currentColor"/></symbol>
+      <symbol id="i-tap" viewBox="0 0 24 24"><path d="M18 11v-1a2 2 0 0 0-4 0M14 10V9a2 2 0 0 0-4 0v1M10 9.5V4a2 2 0 0 0-4 0v10M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.7 1.3 6.8L12 17.7 6 21l1.3-6.8-5-4.7 6.8-.8z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></symbol>
+      <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+      <symbol id="i-vibrate" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 8v8M20 8v8M1 10v4M23 10v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-2.9 7-6.6 0-3.1-1.8-5-3.2-6.6-.4 1.6-1.3 2.6-2.3 3.1C13.9 9 12.6 5.4 9.5 3c.4 3.3-1.3 4.7-2.6 6.4C5.7 11 5 12.6 5 15.4 5 19.1 7.6 22 12 22z" fill="currentColor"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 6H4a1 1 0 0 0-1 1v1a4 4 0 0 0 4 4M17 6h3a1 1 0 0 1 1 1v1a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ffd166" stroke="#b86f00" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b86f00" stroke-width="1.6"/><path d="M12 9v6M10.3 10.5h3.4M10.3 13.5h3.4" fill="none" stroke="#b86f00" stroke-width="1.6" stroke-linecap="round"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M12 8v13M12 8c-2-3.5-5-4-6-2.5S8 8 12 8zM12 8c2-3.5 5-4 6-2.5S16 8 12 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.5-3.3 2 2 0 0 1 1.5-3.2H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="7.5" cy="11" r="1.4" fill="currentColor"/><circle cx="10.5" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="7.5" r="1.4" fill="currentColor"/><circle cx="8" cy="15.5" r="1.4" fill="currentColor"/></symbol>
+      <symbol id="i-pumpkin" viewBox="0 0 24 24"><path d="M12 6c-1-2-2-3-3.5-3M12 6c5 0 9 3 9 7.5S17.5 21 12 21 3 18 3 13.5 7 6 12 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M8 8c-1 2-1.5 4-1.5 5.5S7 18 8 20M16 8c1 2 1.5 4 1.5 5.5S17 18 16 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8.5 11.5l1.5 2h-3zM15.5 11.5l1.5 2h-3zM8.5 16h7l-1 1.5h-1.5l-1-1-1 1H9.5z" fill="currentColor"/></symbol>
+      <symbol id="i-bat" viewBox="0 0 24 24"><path d="M12 7c-1.5 0-2 1.5-2 1.5S8 6 5 6c-2.5 0-4 2.5-4 2.5s2 .5 2.5 2S3 13 3 13s2.5-.5 4 1c1 1 1 3 1 3s1.5-2 4-2 4 2 4 2 0-2 1-3c1.5-1.5 4-1 4-1s-1-.5-.5-2.5S23 8.5 23 8.5 21.5 6 19 6c-3 0-5 2.5-5 2.5S13.5 7 12 7z" fill="currentColor"/></symbol>
+      <symbol id="i-bubble" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 9.5a4 4 0 0 1 3-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/></symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5l-1.4-1.3C5.6 14.7 2.5 11.9 2.5 8.4 2.5 5.6 4.7 3.5 7.5 3.5c1.6 0 3.2.8 4.5 2.1 1.3-1.3 2.9-2.1 4.5-2.1 2.8 0 5 2.1 5 4.9 0 3.5-3.1 6.3-8.1 10.8z" fill="currentColor"/></symbol>
+      <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M2 9h20M9 3l3 6 3-6M9 9l3 12 3-12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+      <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <!-- chapter mechanic icons -->
+      <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 13c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 19c2-3 4-3 6 0s4 3 6 0 4-3 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1M12 2l-2.5 2.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5M2 12l2.5-2.5M2 12l2.5 2.5M22 12l-2.5-2.5M22 12l-2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="i-rock" viewBox="0 0 24 24"><path d="M3 15l4-9 6-2 6 4 2 7-4 4H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 6l5 5 7-3M12 11l-2 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.3" fill="currentColor"/></symbol>
+      <symbol id="i-planet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 9.2C2.2 10.6 1.5 12.6 3.3 13.8c2.8 1.8 10.6 1.2 16-1.3 2.6-1.2 3.2-2.8 1.5-3.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="app">
+
+    <!-- HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="home-bg">
+        <svg class="drift" style="--x:8%;--d:14s;--t:0s;--r:0deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:22%;--d:18s;--t:-6s;--r:-90deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:38%;--d:16s;--t:-11s;--r:180deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:55%;--d:20s;--t:-3s;--r:-90deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:70%;--d:15s;--t:-9s;--r:0deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:84%;--d:19s;--t:-14s;--r:90deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:48%;--d:22s;--t:-17s;--r:180deg"><use href="#i-play"/></svg>
+        <svg class="drift" style="--x:92%;--d:17s;--t:-5s;--r:-90deg"><use href="#i-play"/></svg>
+      </div>
+      <div class="home-top">
+        <button class="badge" id="home-streak" aria-label="Login streak"><svg class="ic"><use href="#i-flame"/></svg><span id="home-streak-num">0</span></button>
+        <button class="badge gold" id="home-coins" aria-label="Coins"><svg class="ic"><use href="#i-coin"/></svg><span id="home-coin-num">0</span></button>
+        <button class="btn btn-ghost icon-btn themes-btn" data-themes aria-label="Themes"><svg class="ic"><use href="#i-palette"/></svg></button>
+        <button class="btn btn-ghost icon-btn" data-settings aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+      </div>
+      <div class="home-content scroll">
+        <div class="logo">
+          <img class="home-icon" src="icon.svg" alt="">
+          <h1>Arrow<span>Escape</span></h1>
+          <p class="tagline">Tap. Fly. Clear the board.</p>
+        </div>
+        <div class="progress-strip" id="progress-strip">
+          <div class="ps-left">
+            <div class="ps-chapter"><span id="home-chapter">Chapter 1 · Meadow</span><span class="ps-count" id="home-chapter-count">0 / 20</span></div>
+            <div class="ps-bar"><i id="home-chapter-bar" style="width:0%"></i></div>
+          </div>
+          <div class="ps-right"><svg class="ic"><use href="#i-star"/></svg><span id="home-stars">0</span></div>
+        </div>
+        <button id="btn-play" class="btn btn-primary btn-big">
+          <span class="btn-label"><svg class="ic"><use href="#i-play"/></svg> PLAY</span>
+          <span class="btn-sub" id="home-level-label">Level 1</span>
+        </button>
+        <button id="btn-daily" class="btn btn-daily">
+          <svg class="ic daily-icon"><use href="#i-calendar"/></svg>
+          <span class="daily-text"><b>Daily Challenge</b><small id="daily-sub">New puzzle every day</small></span>
+          <span class="daily-status" id="daily-status">PLAY</span>
+        </button>
+        <div class="home-row">
+          <button id="btn-levels" class="btn btn-ghost"><svg class="ic"><use href="#i-grid"/></svg> Levels</button>
+          <button id="btn-trophies" class="btn btn-ghost"><svg class="ic"><use href="#i-trophy"/></svg> Trophies</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEVEL SELECT -->
+    <section id="screen-levels" class="screen">
+      <header class="topbar">
+        <button class="btn btn-ghost icon-btn" data-nav="home" aria-label="Back"><svg class="ic"><use href="#i-left"/></svg></button>
+        <div class="topbar-title">
+          <div id="chapter-name" class="chapter-name">Chapter 1</div>
+          <div id="chapter-sub" class="chapter-sub"></div>
+        </div>
+        <button class="btn btn-ghost icon-btn" data-settings aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+      </header>
+      <div class="chapter-nav">
+        <button id="chapter-prev" class="btn btn-ghost icon-btn" aria-label="Previous chapter"><svg class="ic"><use href="#i-left"/></svg></button>
+        <div id="chapter-dots" class="chapter-dots"></div>
+        <button id="chapter-next" class="btn btn-ghost icon-btn" aria-label="Next chapter"><svg class="ic"><use href="#i-right"/></svg></button>
+      </div>
+      <div class="scroll-wrap" id="levels-wrap">
+        <div id="level-grid" class="level-grid scroll"></div>
+        <i class="scroll-hint"></i>
+      </div>
+    </section>
+
+    <!-- GAME -->
+    <section id="screen-game" class="screen">
+      <header class="topbar">
+        <button class="btn btn-ghost icon-btn" data-nav="home" aria-label="Back"><svg class="ic"><use href="#i-left"/></svg></button>
+        <div class="topbar-title">
+          <div id="game-level-label" class="chapter-name">Level 1</div>
+          <div id="game-chapter-label" class="chapter-sub">Meadow</div>
+        </div>
+        <div class="moves-pill" id="moves-pill"><svg class="ic moves-icon"><use href="#i-tap"/></svg><span id="moves-left">0</span></div>
+      </header>
+      <div class="hud-row">
+        <div class="hud-left">
+          <div class="score-pill" id="score-pill"><svg class="ic"><use href="#i-bolt"/></svg><span id="score">0</span></div>
+          <div class="score-pill coins" id="game-coins"><svg class="ic"><use href="#i-coin"/></svg><span id="game-coin-num">0</span></div>
+        </div>
+        <div class="hud-stars" id="hud-stars"><span><svg class="ic"><use href="#i-star"/></svg></span><span><svg class="ic"><use href="#i-star"/></svg></span><span><svg class="ic"><use href="#i-star"/></svg></span></div>
+        <div class="hud-right"><button class="btn btn-ghost icon-btn small" data-settings aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button></div>
+      </div>
+      <div class="board-wrap">
+        <div id="coach" class="coach"></div>
+        <canvas id="board"></canvas>
+        <div id="level-banner" class="level-banner"><b id="banner-title"></b><span id="banner-sub"></span></div>
+        <div id="combo" class="combo"></div>
+      </div>
+      <div class="game-actions">
+        <button id="btn-restart" class="btn btn-ghost"><svg class="ic"><use href="#i-restart"/></svg> Restart</button>
+        <button id="btn-hint" class="btn btn-accent"><svg class="ic"><use href="#i-bulb"/></svg> Hint <span id="hint-count" class="count">3</span></button>
+      </div>
+
+      <div id="overlay" class="overlay hidden">
+        <div class="card">
+          <h2 id="overlay-title">Level Complete!</h2>
+          <div id="overlay-stars" class="overlay-stars"><span><svg class="ic"><use href="#i-star"/></svg></span><span><svg class="ic"><use href="#i-star"/></svg></span><span><svg class="ic"><use href="#i-star"/></svg></span></div>
+          <p id="overlay-msg"></p>
+          <div id="overlay-rewards" class="win-rewards"></div>
+          <div id="overlay-coins" class="win-coins hidden"><svg class="ic"><use href="#i-coin"/></svg> +<span id="overlay-coin-num">0</span></div>
+          <button id="overlay-ad" class="btn btn-primary btn-boost hidden"><svg class="ic"><use href="#i-play"/></svg> Watch ad · +5 moves <span class="cost">free</span></button>
+          <button id="overlay-boost" class="btn btn-accent btn-boost hidden"></button>
+          <div class="card-actions">
+            <button id="overlay-secondary" class="btn btn-ghost">Levels</button>
+            <button id="overlay-primary" class="btn btn-primary">Next</button>
+          </div>
+          <button id="overlay-share" class="btn btn-accent btn-share hidden"><svg class="ic"><use href="#i-share"/></svg> Share result</button>
+        </div>
+      </div>
+
+      <div id="choice" class="overlay hidden">
+        <div class="card confirm-card">
+          <div class="confirm-icon"><svg class="ic"><use href="#i-bulb"/></svg></div>
+          <h2 id="choice-title">Need a hint?</h2>
+          <p id="choice-msg">Free hints are used up for this level.</p>
+          <button id="choice-ad" class="btn btn-primary btn-boost"><svg class="ic"><use href="#i-play"/></svg> Watch ad · free hint</button>
+          <button id="choice-coins" class="btn btn-accent btn-boost"></button>
+          <button id="choice-no" class="btn btn-ghost" style="width:100%">Not now</button>
+        </div>
+      </div>
+
+      <div id="confirm" class="overlay hidden">
+        <div class="card confirm-card">
+          <div class="confirm-icon"><svg class="ic"><use href="#i-restart"/></svg></div>
+          <h2>Restart level?</h2>
+          <p id="confirm-msg">Your progress on this level will be lost.</p>
+          <div class="card-actions">
+            <button id="confirm-no" class="btn btn-ghost">Keep playing</button>
+            <button id="confirm-yes" class="btn btn-accent">Restart</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="intro" class="overlay hidden">
+        <div class="card intro-card">
+          <div id="intro-icon" class="intro-icon"></div>
+          <h2 id="intro-title"></h2>
+          <p id="intro-text"></p>
+          <button id="intro-go" class="btn btn-primary">Let's go!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DAILY LOGIN REWARD -->
+    <div id="reward" class="overlay hidden">
+      <div class="card reward-card">
+        <div class="reward-gift"><svg class="ic"><use href="#i-gift"/></svg></div>
+        <h2>Daily Reward</h2>
+        <p id="reward-sub">Come back every day for bigger rewards.</p>
+        <div id="reward-days" class="reward-days"></div>
+        <button id="reward-claim" class="btn btn-primary">Claim <svg class="ic"><use href="#i-coin"/></svg> <span id="reward-amt">50</span></button>
+        <button id="reward-double" class="btn btn-accent hidden"><svg class="ic"><use href="#i-play"/></svg> Watch ad · double it <svg class="ic"><use href="#i-coin"/></svg> <span id="reward-amt2">100</span></button>
+      </div>
+    </div>
+
+    <!-- Achievement banner + flying coins layer -->
+    <div id="ach-banner" class="ach-banner"><div class="ach-banner-ico"><svg class="ic"><use href="#i-trophy"/></svg></div><div class="ach-banner-txt"><small>Achievement unlocked</small><b id="ach-banner-name"></b></div><div class="ach-banner-rw"><svg class="ic"><use href="#i-coin"/></svg><span id="ach-banner-rw"></span></div></div>
+    <div id="toast" class="toast"></div>
+    <div id="fx-layer" class="fx-layer"></div>
+
+    <!-- SETTINGS (outside the screens so it opens from any of them) -->
+    <div id="settings" class="overlay hidden">
+      <div class="card settings-card">
+        <h2>Settings</h2>
+        <div class="settings-list">
+          <button class="setting" id="set-sound"><svg class="ic set-icon"><use href="#i-sound"/></svg><span>Sound effects</span><i class="switch"></i></button>
+          <button class="setting" id="set-music"><svg class="ic set-icon"><use href="#i-music"/></svg><span>Music</span><i class="switch"></i></button>
+          <button class="setting" id="set-haptics"><svg class="ic set-icon"><use href="#i-vibrate"/></svg><span>Vibration</span><i class="switch"></i></button>
+        </div>
+        <button class="btn btn-ghost" data-themes><svg class="ic"><use href="#i-palette"/></svg> Themes</button>
+        <button id="set-reset" class="btn btn-ghost danger">Reset progress</button>
+        <button id="set-close" class="btn btn-primary">Done</button>
+      </div>
+    </div>
+
+    <!-- THEMES SHOP -->
+    <div id="themes" class="overlay hidden">
+      <div class="card tall themes-card">
+        <div class="card-head"><h2>Themes</h2><div class="badge gold small"><svg class="ic"><use href="#i-coin"/></svg><span id="themes-coins">0</span></div><button class="btn btn-ghost icon-btn small" id="themes-close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+        <p class="themes-sub">Buy a look with coins, then switch any time.</p>
+        <div class="scroll-wrap" id="themes-wrap">
+          <div id="theme-grid" class="theme-grid scroll"></div>
+          <i class="scroll-hint"></i>
+        </div>
+      </div>
+    </div>
+
+    <!-- TROPHIES -->
+    <div id="trophies" class="overlay hidden">
+      <div class="card tall">
+        <div class="card-head"><h2>Trophies</h2><button class="btn btn-ghost icon-btn small" id="trophies-close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+        <div id="stat-grid" class="stat-grid"></div>
+        <h3 class="section-title">Achievements <span id="ach-count"></span></h3>
+        <div class="scroll-wrap" id="ach-wrap">
+          <div id="ach-list" class="ach-list scroll"></div>
+          <i class="scroll-hint"></i>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

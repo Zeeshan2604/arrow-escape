@@ -1,0 +1,24 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Capacitor / Android build output (the android/ project itself is committed after `npx cap add android`)
+android/.gradle/
+android/build/
+android/app/build/
+android/app/release/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/captures/
+
+# Signing secrets: never commit these
+*.keystore
+*.jks
+android/key.properties
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
