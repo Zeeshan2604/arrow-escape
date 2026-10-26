@@ -284,14 +284,6 @@ export class Board {
     const path = tracePath(this.grid, w, h, x, y, c.dir);
     if (path.clear) {
       this.fire(idx, false);
-      if (c.link) {
-        const p = this.grid.findIndex((o, i) => o && o.kind === ARROW && o.link === c.link && i !== idx);
-        if (p >= 0) {
-          const pc = this.grid[p];
-          if (!pc.ice && !pc.lock && this.isFree(p)) setTimeout(() => { if (this.grid[p] === pc) this.fire(p, true); }, 90);
-          else this.effects.push({ type: 'wiggle', idx: p, t: 0 });
-        }
-      }
     } else if (c.spin) {
       const from = c.dir;
       c.dir = (c.dir + 1) % 4;
@@ -311,13 +303,14 @@ export class Board {
     if (!c) return;
     const { w, h } = this.level;
     const x = idx % w, y = Math.floor(idx / w);
+    const bonusTaps = c.bonus || (c.link ? (c.link > 2 ? 1 : c.link) : 0);
     this.spawnFlyingArrow(x, y, c);
     this.grid[idx] = null;
-    this.impactBurst(x, y, { key: !!c.key });
+    this.impactBurst(x, y, { key: !!c.key, bonus: bonusTaps > 0 });
     if (c.key) this.unlockAll();
     this.revealAround(idx);
     this.updateLast();
-    this.events.onTap({ type: 'fly', idx, x, y, remaining: this.remaining(), free, key: !!c.key });
+    this.events.onTap({ type: 'fly', idx, x, y, remaining: this.remaining(), free, key: !!c.key, bonusTaps });
   }
 
   spawnFlyingArrow(x, y, cellData) {
@@ -352,9 +345,9 @@ export class Board {
     if (cellData.key) {
       badges += `<svg class="flying-key-badge" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
     }
-    if (cellData.link) {
-      const linkCol = LINK_COLORS[(cellData.link - 1) % LINK_COLORS.length];
-      badges += `<div class="flying-link-badge" style="--link-color:${linkCol}"></div>`;
+    const bonusVal = cellData.bonus || cellData.link;
+    if (bonusVal) {
+      badges += `<div class="flying-bonus-badge">+${bonusVal}</div>`;
     }
 
     el.innerHTML = `
@@ -891,12 +884,13 @@ export class Board {
     }
 
     if (c.spin) this.blit(ctx, this.overlaySprite('spin'), g);
-    if (c.link) this.blit(ctx, this.overlaySprite('link' + c.link), g);
+    const bonusVal = c.bonus || c.link;
+    if (bonusVal) this.blit(ctx, this.overlaySprite('bonus' + bonusVal), g);
     if (c.ice) this.blit(ctx, this.tileSprite('ice'), g);
     if (c.lock) this.blit(ctx, this.tileSprite('lock'), g);
   }
 
-  // Spinner ring and link badges are static per tile, so they are cached too
+  // Spinner ring and bonus badges are static per tile, so they are cached too
   // (shadows and text are the costly parts).
   overlaySprite(kind) {
     const g = this.geo(), d = this.depth;
@@ -909,17 +903,24 @@ export class Board {
         c.shadowColor = 'rgba(0,0,0,0.4)'; c.shadowBlur = 3; c.shadowOffsetY = 1;
         c.stroke();
       } else {
-        const id = parseInt(kind.slice(4), 10);
-        const col = LINK_COLORS[(id - 1) % LINK_COLORS.length];
-        const br = Math.max(7, g.s * 0.17);
-        c.translate(g.s * 0.33, -g.s * 0.33);
-        c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
-        c.beginPath(); c.arc(0, 0, br, 0, Math.PI * 2); c.fillStyle = col; c.fill();
+        const id = parseInt(kind.replace(/\D/g, ''), 10) || 1;
+        const br = Math.max(8, g.s * 0.18);
+        c.translate(g.s * 0.32, -g.s * 0.32);
+        c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 5; c.shadowOffsetY = 2;
+        c.beginPath(); c.arc(0, 0, br, 0, Math.PI * 2);
+        const bgGrad = c.createLinearGradient(-br, -br, br, br);
+        if (id === 2) {
+          bgGrad.addColorStop(0, '#5ee29a'); bgGrad.addColorStop(1, '#22a866');
+        } else {
+          bgGrad.addColorStop(0, '#ffe08a'); bgGrad.addColorStop(1, '#ff9f1c');
+        }
+        c.fillStyle = bgGrad; c.fill();
         c.shadowColor = 'transparent';
-        c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.5; c.stroke();
-        c.font = `900 ${Math.round(br * 1.3)}px "Segoe UI", Roboto, sans-serif`;
+        c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 1.5; c.stroke();
+        c.font = `900 ${Math.round(br * 1.25)}px "Segoe UI", Roboto, sans-serif`;
         c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillStyle = '#1a1a2e'; c.fillText(String(id), 0, 1);
+        c.fillStyle = '#2b1b00';
+        c.fillText(`+${id}`, 0, 1);
       }
     });
   }

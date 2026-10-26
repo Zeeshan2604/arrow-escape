@@ -363,6 +363,83 @@ export function showChapterTransition(chapterIndex, onDone) {
   chapterTransitionTimer = setTimeout(dismiss, 1900);
 }
 
+// Fullscreen Dynamic Sparkles & Visual FX (In-Game Milestone Chapter Transition)
+let sparkleFxTimer = null;
+export function playChapterSparkleFX(toChapter, onDone) {
+  const ch = CHAPTERS[toChapter] || CHAPTERS[0];
+  const overlay = $('chapter-sparkle-fx');
+  if (!overlay) { if (onDone) onDone(); return; }
+
+  // Sound & Haptic celebration
+  Sound.milestone();
+  Haptics.win();
+
+  // Morph atmosphere and terrain to destination chapter immediately
+  applyChapterAtmosphere($('screen-game'), toChapter, theme);
+
+  const starContainer = $('cs-stars');
+  if (starContainer) {
+    const tVars = (theme && theme.vars) ? theme.vars : {};
+    const tPalette = (theme && theme.palette && theme.palette.colors) ? theme.palette.colors : [];
+    const colors = [
+      tVars['--star'] || '#ffd166',
+      tVars['--accent'] || '#ffb703',
+      tPalette[0] || tVars['--primary'] || '#4f7cff',
+      tPalette[1] || tVars['--primary2'] || '#7c5cff',
+      tVars['--accent2'] || '#ff6b6b',
+      '#ffffff',
+    ].filter(Boolean);
+    const shapes = [
+      'M12 0 L15 9 L24 12 L15 15 L12 24 L9 15 L0 12 L9 9 Z',
+      'M12 2 L22 12 L12 22 L2 12 Z',
+      'M12 0 L14 8 L22 6 L16 12 L22 18 L14 16 L12 24 L10 16 L2 18 L8 12 L2 6 L10 8 Z',
+    ];
+
+    let html = '';
+    const numStars = 40;
+    for (let i = 0; i < numStars; i++) {
+      const angle = (i / numStars) * (Math.PI * 2) + (Math.random() * 0.4 - 0.2);
+      const dist = 130 + Math.random() * 260;
+      const tx = Math.cos(angle) * dist;
+      const ty = Math.sin(angle) * dist;
+      const dur = (0.85 + Math.random() * 0.5).toFixed(2);
+      const size = 12 + Math.floor(Math.random() * 18);
+      const col = colors[i % colors.length];
+      const shape = shapes[i % shapes.length];
+      const rot = Math.round((Math.random() * 720 - 360));
+
+      html += `<div class="cs-star" style="--tx:${tx.toFixed(1)}px;--ty:${ty.toFixed(1)}px;--dur:${dur}s;">
+        <svg class="cs-star-shape" viewBox="0 0 24 24" style="--size:${size}px;--col:${col};--dur:${dur}s;--rot:${rot}deg;">
+          <path d="${shape}" fill="currentColor" />
+        </svg>
+      </div>`;
+    }
+    starContainer.innerHTML = html;
+  }
+
+  overlay.classList.remove('hidden');
+  clearTimeout(sparkleFxTimer);
+
+  // Mark chapter intro as seen so no blocking intro dialog pops up
+  Save.markIntro(toChapter);
+
+  // Transition to next level smoothly during sparkle burst
+  let doneCalled = false;
+  const finish = () => {
+    if (!doneCalled) {
+      doneCalled = true;
+      if (onDone) onDone();
+    }
+  };
+
+  setTimeout(finish, 600);
+
+  sparkleFxTimer = setTimeout(() => {
+    overlay.classList.add('hidden');
+    if (starContainer) starContainer.innerHTML = '';
+  }, 1450);
+}
+
 function applyTheme(id) {
   theme = themeById(id);
   const root = document.documentElement.style;
@@ -934,8 +1011,16 @@ let comboTimer = null, toastTimer = null;
 const board = new Board($('board'), {
   onTap(r) {
     if (game.over) return;
+    hideObstacleBanner();
     const now = performance.now();
     if (r.type === 'fly') {
+      if (r.bonusTaps > 0) {
+        game.moves += r.bonusTaps;
+        board.float(r.idx, `+${r.bonusTaps} TAP${r.bonusTaps > 1 ? 'S' : ''}`, '#5ee29a');
+        toast(`${ic('tap')}+${r.bonusTaps} Tap${r.bonusTaps > 1 ? 's' : ''} added!`);
+        Sound.milestone();
+        Haptics.clear({ combo: 3 });
+      }
       if (!r.free) { game.combo = (now - game.lastTapAt < 1300) ? game.combo + 1 : 1; game.lastTapAt = now; game.maxCombo = Math.max(game.maxCombo, game.combo); }
       const pts = 10 * Math.min(MAX_COMBO_MULT, Math.max(1, game.combo)) + (r.key ? 50 : 0);
       game.score += pts;
@@ -1044,6 +1129,88 @@ function toast(msg, long = false) {
   toastTimer = setTimeout(() => el.classList.remove('show'), long ? 2600 : 1600);
 }
 
+// ---------- obstacle tutorials (non-intrusive floating card) ----------
+const OBSTACLE_TUTORIALS = {
+  ice: {
+    icon: '❄️',
+    title: 'Frozen Arrow',
+    desc: 'Tap once to crack the ice coating, then tap again to let it fly.',
+  },
+  stone: {
+    icon: '🪨',
+    title: 'Stone Obstacle',
+    desc: 'Permanent obstacle blocks your arrows. Plan around it!',
+  },
+  bonus: {
+    icon: '🎯',
+    title: 'Bonus Tap Arrow',
+    desc: 'Arrows marked 1 or 2 give extra taps to your counter when cleared!',
+  },
+  lock: {
+    icon: '🗝️',
+    title: 'Key & Padlocks',
+    desc: 'Golden Key is blocked on all 4 sides. Free it to open all padlocks!',
+  },
+  spin: {
+    icon: '🔄',
+    title: 'Rotating Arrow',
+    desc: 'Arrows with a dashed circle rotate 90° clockwise each time tapped.',
+  },
+  fog: {
+    icon: '🌫️',
+    title: 'Hidden Fog',
+    desc: 'Shoot adjacent arrows to clear the fog and reveal hidden paths.',
+  },
+};
+
+let activeObsKey = null;
+function checkNewObstacleIntro(data) {
+  const s = Save.get();
+  if (!s.seenObstacles) s.seenObstacles = {};
+
+  let target = null;
+  if (data.iceCount > 0 && !s.seenObstacles.ice) target = 'ice';
+  else if (data.grid.some(c => c && c.kind === 2) && !s.seenObstacles.stone) target = 'stone';
+  else if (data.grid.some(c => c && (c.bonus || c.link)) && !s.seenObstacles.bonus) target = 'bonus';
+  else if (data.grid.some(c => c && c.key) && !s.seenObstacles.lock) target = 'lock';
+  else if (data.grid.some(c => c && c.spin) && !s.seenObstacles.spin) target = 'spin';
+  else if (data.grid.some(c => c && c.fog) && !s.seenObstacles.fog) target = 'fog';
+
+  const banner = $('obstacle-banner');
+  if (target && OBSTACLE_TUTORIALS[target] && banner) {
+    activeObsKey = target;
+    const info = OBSTACLE_TUTORIALS[target];
+    $('obs-icon').textContent = info.icon;
+    $('obs-title').textContent = info.title;
+    $('obs-desc').textContent = info.desc;
+    banner.classList.remove('hidden', 'fade-out');
+  } else {
+    hideObstacleBanner();
+  }
+}
+
+function hideObstacleBanner() {
+  const banner = $('obstacle-banner');
+  if (!banner || banner.classList.contains('hidden')) return;
+  if (activeObsKey) {
+    const s = Save.get();
+    if (!s.seenObstacles) s.seenObstacles = {};
+    s.seenObstacles[activeObsKey] = true;
+    Save.commit();
+    activeObsKey = null;
+  }
+  banner.classList.add('fade-out');
+  setTimeout(() => banner.classList.add('hidden'), 250);
+}
+
+const obsBtn = $('obs-got-it');
+if (obsBtn) {
+  obsBtn.addEventListener('click', () => {
+    Sound.tap();
+    hideObstacleBanner();
+  });
+}
+
 function beginLevel(data, meta) {
   game.id++;
   game.level = meta.level;
@@ -1080,6 +1247,7 @@ function beginLevel(data, meta) {
   $('banner-sub').textContent = game.daily ? meta.subtitle : ch.name;
   const banner = $('level-banner');
   banner.classList.remove('show'); void banner.offsetWidth; banner.classList.add('show');
+  checkNewObstacleIntro(data);
 
   const needsIntro = !game.daily && ch.mech && !Save.seenIntro(data.chapter);
   if (needsIntro) showIntro(data.chapter, ch);
@@ -1277,7 +1445,7 @@ function win() {
       const nextChap = chapterOf(next);
       if (wantAd) { primary.disabled = true; try { await Ads.interstitial(); } finally { primary.disabled = false; } }
       if (nextChap !== curChap) {
-        showChapterTransition(nextChap, () => startLevel(next));
+        playChapterSparkleFX(nextChap, () => startLevel(next));
       } else {
         startLevel(next);
       }

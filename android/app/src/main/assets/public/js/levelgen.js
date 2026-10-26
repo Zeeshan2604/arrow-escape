@@ -38,16 +38,16 @@ export function paramsFor(level) {
   const ch = CHAPTERS[ci];
 
   // Tier 1: First 4 rounds (1-4) on a 3x3 grid.
-  // Levels 1-3 are easy (generous moves, 3-4 arrows, tutorial-assisted).
-  // Level 4 is medium difficult (6 arrows out of 9 cells, deeper interlocking).
+  // Levels 1-3 are easy (learning basic mechanics, tutorial-assisted).
+  // Level 4 is medium difficult (6 arrows out of 9 cells, Ice obstacle introduced!).
   if (level >= 1 && level <= 4) {
     if (level === 1) {
       return {
         chapter: 0,
         w: 3, h: 3,
         arrows: 3,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
-        slack: 6,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        slack: 3,
         bias: 0.2,
         tutorial: true, // picks candidate with max free arrows
       };
@@ -56,8 +56,8 @@ export function paramsFor(level) {
         chapter: 0,
         w: 3, h: 3,
         arrows: 4,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
-        slack: 6,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        slack: 2,
         bias: 0.35,
         tutorial: true, // picks candidate with straightforward paths
       };
@@ -66,10 +66,10 @@ export function paramsFor(level) {
         chapter: 0,
         w: 3, h: 3,
         arrows: 4,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
-        slack: 5,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        slack: 1,
         bias: 0.45,
-        tutorial: true, // easy candidate, generous moves
+        tutorial: true,
       };
     } else {
       // Level 4: Medium difficult on 3x3 with Ice mechanic!
@@ -78,77 +78,80 @@ export function paramsFor(level) {
         w: 3, h: 3,
         arrows: 6,      // 6 arrows on 3x3
         ice: 0.35,      // First frozen arrow obstacle!
-        stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
-        slack: 4,
+        stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        slack: 1,
         bias: 1.0,      // deeper interlocking paths
         tutorial: false,
       };
     }
   }
 
-  // Tier 2: Levels 5-9 on a 4x4 grid. Rapid difficulty & obstacles ramp.
+  // Tier 2: Levels 5-9 on a 4x4 grid. Rapid difficulty ramp & obstacle introduction.
+  // Tap count is minimal taps required to solve (slack = 0).
   if (level >= 5 && level <= 9) {
     const t = (level - 5) / 4; // 0..1 across levels 5, 6, 7, 8, 9
     const arrows = Math.round(lerp(7, 10, t)); // 7, 8, 9, 10, 10 arrows on 4x4
-    const bias = lerp(0.7, 1.1, t);
-    const slack = level >= 7 ? 3 : 4;
-    const stones = level >= 9 ? 2 : (level >= 6 ? 1 : 0); // Stones appear on Level 6!
-    const ice = level >= 6 ? 0.3 : 0.2;
+    const bias = lerp(0.8, 1.2, t);
+    const stones = level >= 6 ? (level >= 9 ? 2 : 1) : 0; // Stones appear on Level 6!
+    const bonus = level >= 8 ? 0.35 : 0; // Numbered bonus tap arrows on Level 8!
+    const ice = level >= 6 ? 0.25 : 0.2;
     return {
       chapter: 0,
       w: 4, h: 4,
       arrows,
       ice,
       stones,
-      lock: 0, link: 0, spin: 0, fog: 0,
-      slack,
+      lock: 0, link: 0, spin: 0, fog: 0, bonus,
+      slack: 0, // exact minimal taps required!
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 3: Levels 10-17 on a 5x5 grid. Keys/Locks on lvl 11, Spinners on lvl 15.
+  // Tier 3: Levels 10-17 on a 5x5 grid.
+  // Keys/Locks on lvl 10 (key arrow blocked from all 4 sides), Spinners on lvl 12, Fog on lvl 14.
   if (level >= 10 && level <= 17) {
     const t = (level - 10) / 7; // 0..1 across levels 10 to 17
     const arrows = Math.round(lerp(12, 17, t)); // 12 to 17 arrows on 5x5
-    const bias = lerp(0.85, 1.3, t);
-    const slack = level >= 13 ? 3 : 4;
-    const stones = level >= 12 ? 2 : 1;
-    const lock = level >= 11 ? 0.22 : 0; // Golden Key & Locks from Level 11!
-    const spin = level >= 15 ? 0.2 : 0;  // Spinners from Level 15!
+    const bias = lerp(0.9, 1.35, t);
+    const stones = level >= 13 ? 2 : 1;
+    const lock = (level >= 10 && level !== 12 && level !== 14) ? 0.25 : (level >= 15 ? 0.22 : 0);
+    const spin = level >= 12 ? 0.22 : 0;  // Spinners from Level 12!
+    const fog = level >= 14 ? 0.22 : 0;   // Fog from Level 14!
     return {
       chapter: 0,
       w: 5, h: 5,
       arrows,
-      ice: 0.25,
+      ice: 0.22,
       stones,
       lock,
       link: 0,
       spin,
-      fog: 0,
-      slack,
+      fog,
+      bonus: 0.35,
+      slack: 0, // exact minimal taps required!
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 4: Levels 18-25 on a 6x6 grid. Linked pairs and complex mechanics.
+  // Tier 4: Levels 18-25 on a 6x6 grid. Complex multi-obstacle combinations.
   if (level >= 18 && level <= 25) {
     const t = (level - 18) / 7; // 0..1 across levels 18 to 25
     const arrows = Math.round(lerp(18, 24, t)); // 18 to 24 arrows on 6x6
-    const bias = lerp(1.1, 1.5, t);
-    const slack = 3;
+    const bias = lerp(1.15, 1.55, t);
     return {
       chapter: ci,
       w: 6, h: 6,
       arrows,
       ice: 0.25,
       stones: 2,
-      lock: 0.2,
-      link: 0.2,  // Linked pairs!
-      spin: 0.2,
-      fog: 0,
-      slack,
+      lock: 0.22,
+      link: 0,
+      spin: 0.22,
+      fog: 0.2,
+      bonus: 0.35,
+      slack: 0, // exact minimal taps required!
       bias,
       tutorial: false,
     };
@@ -167,16 +170,17 @@ export function paramsFor(level) {
     ice: (ch.ice || 0) * ramp,
     stones: ch.stone ? Math.round(lerp(Math.max(1, ch.stone - 2), ch.stone, t)) : 0,
     lock: (ch.lock || 0) * ramp,
-    link: (ch.link || 0) * ramp,
+    link: 0,
     spin: (ch.spin || 0) * ramp,
     fog: (ch.fog || 0) * ramp,
-    slack: ch.slack,
+    bonus: 0.35,
+    slack: 0, // exact minimal taps required!
     bias: ch.bias,
     tutorial: false,
   };
 }
 
-const plain = c => !c.ice && !c.key && !c.lock && !c.link && !c.spin && !c.fog;
+const plain = c => c && c.kind === ARROW && !c.ice && !c.key && !c.lock && !c.bonus && !c.link && !c.spin && !c.fog;
 
 // Build one candidate by placing arrows in REVERSE solve order.
 // Each new arrow must have a clear path given the arrows already placed, so
@@ -212,7 +216,7 @@ function buildCandidate(p, rng) {
     const weights = candidates.map(c => { const wgt = Math.pow(c.len + 1, p.bias); total += wgt; return wgt; });
     let r = rng.next() * total, pick = candidates[0];
     for (let i = 0; i < candidates.length; i++) { r -= weights[i]; if (r <= 0) { pick = candidates[i]; break; } }
-    grid[pick.y * w + pick.x] = { kind: ARROW, dir: pick.d, ice: 0, key: 0, lock: 0, link: 0, spin: 0, fog: 0 };
+    grid[pick.y * w + pick.x] = { kind: ARROW, dir: pick.d, ice: 0, key: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0 };
     order.push(pick.y * w + pick.x);
   }
 
@@ -228,25 +232,75 @@ function buildCandidate(p, rng) {
     if (iceCount === 0 && n > 2) { grid[forward[n - 1]].ice = 1; iceCount++; }
   }
 
-  // Key & locks: the key fires early in the solution; locks only on arrows after it.
+  // Key & locks: the key arrow MUST be blocked/surrounded from all four sides (N, S, E, W)
+  // at the start so user has to first move the other arrows to unlock/move the key arrow!
+  let keyPlaced = false;
   if (p.lock > 0 && n >= 8) {
-    const keyK = rng.int(1, Math.max(1, Math.floor(n / 3)));
-    const keyCell = grid[forward[keyK]];
-    if (keyCell.ice) { keyCell.ice = 0; iceCount--; }
-    keyCell.key = 1;
-    for (let k = keyK + 1; k < n; k++) {
-      const c = grid[forward[k]];
-      if (!c.ice && rng.chance(p.lock)) c.lock = 1;
+    // Collect all candidates in forward solution that are strictly interior (1 <= x <= w-2, 1 <= y <= h-2)
+    // and have all 4 cardinal neighbors (up, down, left, right) occupied in grid at level start!
+    const fourSidedCandidates = [];
+    for (let k = 1; k < n - 2; k++) {
+      const idx = forward[k];
+      const x = idx % w, y = Math.floor(idx / w);
+      if (x >= 1 && x <= w - 2 && y >= 1 && y <= h - 2) {
+        const up = (y - 1) * w + x;
+        const down = (y + 1) * w + x;
+        const left = y * w + (x - 1);
+        const right = y * w + (x + 1);
+        if (grid[up] && grid[down] && grid[left] && grid[right]) {
+          fourSidedCandidates.push({ k, idx });
+        }
+      }
+    }
+
+    if (fourSidedCandidates.length > 0) {
+      const pick = fourSidedCandidates[rng.int(0, fourSidedCandidates.length - 1)];
+      const keyK = pick.k;
+      const keyCell = grid[forward[keyK]];
+      if (keyCell.ice) { keyCell.ice = 0; iceCount--; }
+      keyCell.key = 1;
+      keyPlaced = true;
+      let lockCount = 0;
+      for (let k = keyK + 1; k < n; k++) {
+        const c = grid[forward[k]];
+        if (plain(c) && rng.chance(p.lock)) {
+          c.lock = 1;
+          lockCount++;
+        }
+      }
+      if (lockCount === 0 && keyK + 1 < n) {
+        const c = grid[forward[keyK + 1]];
+        if (plain(c)) c.lock = 1;
+      }
     }
   }
 
-  // Linked pairs: consecutive in the solution so the partner is always clear
-  // when the first one flies along the intended route.
-  if (p.link > 0 && n >= 8) {
-    let id = 1;
-    for (let k = 2; k < n - 1; k++) {
-      const a = grid[forward[k]], b = grid[forward[k + 1]];
-      if (plain(a) && plain(b) && rng.chance(p.link)) { a.link = id; b.link = id; id++; k++; }
+  // Bonus tap numbered arrows (badge 1 gives +1 tap, badge 2 gives +2 taps).
+  // These arrows MUST be blocked by other arrows at level start so the user has to clear blockers first!
+  if ((p.bonus > 0 || p.link > 0) && n >= 6) {
+    const blockedCandidates = [];
+    for (let k = 1; k < n; k++) {
+      const idx = forward[k];
+      const c = grid[idx];
+      if (plain(c)) {
+        const x = idx % w, y = Math.floor(idx / w);
+        const r = tracePath(grid, w, h, x, y, c.dir);
+        if (!r.clear) {
+          blockedCandidates.push(idx);
+        }
+      }
+    }
+
+    const maxBonus = Math.min(2, Math.max(1, Math.floor(n / 8)));
+    let placed = 0;
+    while (blockedCandidates.length > 0 && placed < maxBonus) {
+      const pickIdx = rng.int(0, blockedCandidates.length - 1);
+      const idx = blockedCandidates.splice(pickIdx, 1)[0];
+      const c = grid[idx];
+      const val = rng.chance(0.6) ? 1 : 2; // badge 1 (+1 tap) or badge 2 (+2 taps)
+      c.bonus = val;
+      c.link = val; // for badge rendering
+      placed++;
     }
   }
 
@@ -274,16 +328,17 @@ function buildCandidate(p, rng) {
     const c = grid[y * w + x];
     if (c && c.kind === ARROW && !c.lock && tracePath(grid, w, h, x, y, c.dir).clear) free++;
   }
-  return { grid, w, h, arrows: n, iceCount, free, solution: forward };
+  return { grid, w, h, arrows: n, iceCount, free, solution: forward, keyPlaced };
 }
 
 function generate(p, seed, label) {
   const rng = makeRng(seed);
-  const tries = 14;
+  const tries = p.lock > 0 ? 25 : 14;
   let best = null;
   for (let i = 0; i < tries; i++) {
     const c = buildCandidate(p, rng);
     if (c.arrows < p.arrows * 0.8) continue; // too sparse, retry
+    if (p.lock > 0 && !c.keyPlaced) continue; // ensure key is blocked on all 4 sides
     if (!best) { best = c; continue; }
     // Early levels: easiest (most free arrows). Otherwise: hardest.
     if (p.tutorial ? c.free > best.free : c.free < best.free) best = c;
