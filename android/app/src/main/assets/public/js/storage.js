@@ -5,7 +5,7 @@
 const STORAGE_KEY = 'arrow_escape_secure_v2';
 const LEGACY_KEY = 'arrow-escape-save-v1';
 const DEVICE_SALT_KEY = 'arrow_escape_dev_seed';
-export const START_COINS = 200;
+export const START_COINS = 100;
 
 // Application-specific cryptographic derivation salt (combined with per-install entropy)
 const APP_SALT = 'ae_sec_salt_v2_9f83a21b47c0e812';

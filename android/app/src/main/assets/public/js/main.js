@@ -5,6 +5,7 @@ import { Sound, Music } from './audio.js';
 import { Save } from './storage.js';
 import { THEMES, themeById } from './themes.js';
 import { Ads } from './ads.js';
+import { Network } from './network.js';
 
 const $ = (id) => document.getElementById(id);
 const HINTS_FREE = 3;          // free hints per level
@@ -18,55 +19,97 @@ const MAX_COMBO_MULT = 10;
 const ic = (name, cls = '') => `<svg class="ic ${cls}"><use href="#i-${name}"/></svg>`;
 const starRow = (n, total = 3) => Array.from({ length: total }, (_, i) => ic('star', i < n ? 'on' : 'off')).join('');
 
-// Browsers only allow vibration after a real user gesture.
+// Native Capacitor Haptics plugin getter with robust error-safe fallback
+function getNativeHaptics() {
+  if (typeof window !== 'undefined' && window.Capacitor) {
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics) {
+      return window.Capacitor.Plugins.Haptics;
+    }
+    if (typeof window.Capacitor.registerPlugin === 'function') {
+      try {
+        return window.Capacitor.registerPlugin('Haptics');
+      } catch (e) { /* ignore */ }
+    }
+  }
+  return null;
+}
+
+// User gesture tracking for browsers requiring activation
 let gestured = false;
-document.addEventListener('pointerdown', () => { gestured = true; }, { once: true, capture: true });
+const markGestured = () => { gestured = true; };
+document.addEventListener('pointerdown', markGestured, { once: true, capture: true });
+document.addEventListener('touchstart', markGestured, { once: true, capture: true });
 
 export const Haptics = {
   isAvailable() {
-    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+    return !!getNativeHaptics() || (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function');
   },
-  trigger(pattern) {
-    if (!gestured || Save.get().haptics === false) return;
+  triggerWeb(pattern) {
+    if (!gestured || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
     try {
-      if (this.isAvailable()) navigator.vibrate(pattern);
-    } catch (e) {
-      /* ignore */
-    }
+      navigator.vibrate(pattern);
+    } catch (e) { /* ignore */ }
   },
-  // Successful arrow clear with subtle micro-tick & escalating streak/key feedback
+  // Crisp tactile feedback for arrow moves (light click, combo crescendo, key pulse)
   clear({ combo = 1, isKey = false, isFree = false } = {}) {
-    if (isKey) {
-      // Key unlock: distinctive two-beat mechanical tumbler pulse
-      this.trigger([15, 40, 25]);
-    } else if (isFree) {
-      // Linked partner auto-clearing
-      this.trigger(12);
-    } else if (combo >= 5) {
-      // High combo: energetic double-pulse
-      this.trigger([12, 30, 15]);
-    } else if (combo >= 3) {
-      // Building streak: slightly firmer click
-      this.trigger(14);
-    } else {
-      // Subtle micro-tick (10ms pulse)
-      this.trigger(10);
+    if (Save.get().haptics === false) return;
+    const native = getNativeHaptics();
+    if (native) {
+      try {
+        if (isKey) {
+          native.impact({ style: 'HEAVY' });
+        } else if (isFree) {
+          native.impact({ style: 'LIGHT' });
+        } else if (combo >= 5) {
+          native.impact({ style: 'HEAVY' });
+        } else if (combo >= 3) {
+          native.impact({ style: 'MEDIUM' });
+        } else {
+          native.impact({ style: 'LIGHT' });
+        }
+      } catch (e) { /* fallback */ }
     }
+    // Web fallback
+    if (isKey) this.triggerWeb([15, 40, 25]);
+    else if (isFree) this.triggerWeb(12);
+    else if (combo >= 5) this.triggerWeb([12, 30, 15]);
+    else if (combo >= 3) this.triggerWeb(14);
+    else this.triggerWeb(10);
   },
   comboMilestone() {
-    this.trigger([15, 25, 25]);
+    if (Save.get().haptics === false) return;
+    const native = getNativeHaptics();
+    if (native) {
+      try { native.impact({ style: 'MEDIUM' }); } catch (e) { /* ignore */ }
+    }
+    this.triggerWeb([15, 25, 25]);
   },
   blocked() {
-    this.trigger([25, 30, 25]);
+    if (Save.get().haptics === false) return;
+    const native = getNativeHaptics();
+    if (native) {
+      try { native.notification({ type: 'WARNING' }); } catch (e) { /* ignore */ }
+    }
+    this.triggerWeb([25, 30, 25]);
   },
   win() {
-    this.trigger([25, 50, 25, 50, 60]);
+    if (Save.get().haptics === false) return;
+    const native = getNativeHaptics();
+    if (native) {
+      try { native.notification({ type: 'SUCCESS' }); } catch (e) { /* ignore */ }
+    }
+    this.triggerWeb([25, 50, 25, 50, 60]);
   },
   preview() {
-    this.trigger(15);
+    if (Save.get().haptics === false) return;
+    const native = getNativeHaptics();
+    if (native) {
+      try { native.impact({ style: 'MEDIUM' }); } catch (e) { /* ignore */ }
+    }
+    this.triggerWeb(15);
   }
 };
-const vibrate = (pattern) => Haptics.trigger(pattern);
+const vibrate = (pattern) => Haptics.triggerWeb(pattern);
 // Music mood per chapter pair: calm, cool, bright, dark, space.
 const moodFor = (chapter) => Math.min(4, Math.floor(chapter / 2));
 
@@ -87,6 +130,7 @@ function show(name) {
   if (name === 'levels') renderLevels();
   if (name !== 'game') {
     board.stop(); hideCoach(); Music.stop();
+    $('leave-confirm').classList.add('hidden');
     if (game.lost) { game.lost = false; Save.get().winStreak = 0; Save.commit(); }
   }
   // One history entry while away from home, so the Android back button returns
@@ -98,12 +142,24 @@ function show(name) {
   if (name === 'home') checkLogin();
 }
 window.addEventListener('popstate', () => {
+  if (!$('leave-confirm').classList.contains('hidden')) {
+    closeLeaveConfirm();
+    history.pushState({ screen: 'game' }, '');
+    return;
+  }
+  if (hasProgressOnCurrentLevel()) {
+    history.pushState({ screen: 'game' }, '');
+    openLeaveConfirm();
+    return;
+  }
   popping = true;
   try {
     $('settings').classList.add('hidden');
+    $('ad-diag').classList.add('hidden');
     $('trophies').classList.add('hidden');
     $('themes').classList.add('hidden');
     $('confirm').classList.add('hidden');
+    $('leave-confirm').classList.add('hidden');
     $('choice').classList.add('hidden');
     show('home');
   } finally { popping = false; }
@@ -520,6 +576,179 @@ $('set-reset').addEventListener('click', () => {
   $('settings').classList.add('hidden');
   show('home');
 });
+
+// ---------- ad diagnostics ----------
+function renderAdDiag() {
+  const diag = Ads.getDiagnostics();
+  const isOnline = Network.isOnline();
+
+  $('diag-platform').textContent = diag.isNative ? 'Android (Native)' : 'Web Browser';
+  $('diag-sdk').textContent = diag.initialized ? 'Ready' : (diag.initError || (diag.isNative ? 'Pending' : 'Web Mock'));
+  $('diag-sdk').style.color = diag.initialized ? '#5ee29a' : (diag.initError ? '#ff8a8a' : 'inherit');
+  
+  $('diag-network').textContent = isOnline ? 'Online (Connected)' : 'Offline';
+  $('diag-network').style.color = isOnline ? '#5ee29a' : '#ffd166';
+
+  const modeLabels = { auto: 'Auto', test: 'Test Ads', live: 'Live Ads' };
+  $('diag-mode').textContent = `${modeLabels[diag.adMode] || 'Auto'}${diag.isTestMode ? ' [Test]' : ' [Live]'}`;
+  $('diag-mode').style.color = diag.isTestMode ? '#ffd166' : '#5ee29a';
+
+  ['auto', 'test', 'live'].forEach(m => {
+    const btn = $(`diag-mode-${m}`);
+    if (btn) btn.classList.toggle('active', diag.adMode === m);
+  });
+
+  const descs = {
+    auto: 'Auto mode uses Google Sample Ads on emulators & registered test devices to protect your account against invalid traffic.',
+    test: 'Forces official Google Sample Ads on all devices (Guaranteed 100% ad fill rate for testing).',
+    live: 'Requests live production AdMob ad units. Requires approved AdMob account & verified inventory.',
+  };
+  $('diag-mode-desc').textContent = descs[diag.adMode] || descs.auto;
+
+  const bStatus = $('diag-banner-status');
+  const bErr = $('diag-banner-error');
+  if (diag.bannerVisible) {
+    bStatus.textContent = 'Visible on screen';
+    bStatus.className = 'dur-status ok';
+  } else if (diag.bannerState === 'loading') {
+    bStatus.textContent = 'Loading...';
+    bStatus.className = 'dur-status';
+  } else if (diag.bannerState === 'failed') {
+    bStatus.textContent = 'Failed to load';
+    bStatus.className = 'dur-status err';
+  } else {
+    bStatus.textContent = diag.nativeReady ? 'Ready to show' : 'Idle';
+    bStatus.className = 'dur-status';
+  }
+  if (diag.bannerError) {
+    bErr.textContent = `Banner error: ${diag.bannerError}`;
+    bErr.classList.remove('hidden');
+  } else {
+    bErr.classList.add('hidden');
+  }
+
+  const iStatus = $('diag-interstitial-status');
+  const iErr = $('diag-interstitial-error');
+  if (diag.interstitialLoaded) {
+    iStatus.textContent = 'Preloaded & Ready';
+    iStatus.className = 'dur-status ok';
+  } else if (diag.interstitialState === 'loading') {
+    iStatus.textContent = 'Preloading...';
+    iStatus.className = 'dur-status';
+  } else if (diag.interstitialState === 'failed') {
+    iStatus.textContent = 'Preload failed';
+    iStatus.className = 'dur-status err';
+  } else {
+    iStatus.textContent = 'Not preloaded';
+    iStatus.className = 'dur-status';
+  }
+  if (diag.interstitialError) {
+    iErr.textContent = `Interstitial error: ${diag.interstitialError}`;
+    iErr.classList.remove('hidden');
+  } else {
+    iErr.classList.add('hidden');
+  }
+
+  const rStatus = $('diag-rewarded-status');
+  const rErr = $('diag-rewarded-error');
+  if (diag.rewardedLoaded) {
+    rStatus.textContent = 'Preloaded & Ready';
+    rStatus.className = 'dur-status ok';
+  } else if (diag.rewardedState === 'loading') {
+    rStatus.textContent = 'Preloading...';
+    rStatus.className = 'dur-status';
+  } else if (diag.rewardedState === 'failed') {
+    rStatus.textContent = 'Preload failed';
+    rStatus.className = 'dur-status err';
+  } else {
+    rStatus.textContent = 'Not preloaded';
+    rStatus.className = 'dur-status';
+  }
+  if (diag.rewardedError) {
+    rErr.textContent = `Rewarded error: ${diag.rewardedError}`;
+    rErr.classList.remove('hidden');
+  } else {
+    rErr.classList.add('hidden');
+  }
+
+  const devList = $('diag-device-list');
+  if (!diag.testDevices.length) {
+    devList.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:4px 0;">No test devices registered yet.</div>`;
+  } else {
+    devList.innerHTML = diag.testDevices.map(id => `
+      <div class="diag-dev-chip">
+        <span>${id}</span>
+        <button class="diag-dev-del" data-del="${id}" aria-label="Remove device">✕</button>
+      </div>
+    `).join('');
+    devList.querySelectorAll('.diag-dev-del').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Ads.removeTestDevice(btn.dataset.del);
+        renderAdDiag();
+        toast('Test device removed');
+      });
+    });
+  }
+}
+
+function openAdDiag() {
+  Sound.unlock(); Sound.tap();
+  renderAdDiag();
+  openOverlay('ad-diag');
+}
+
+$('set-ads').addEventListener('click', openAdDiag);
+$('ad-diag-close').addEventListener('click', () => { Sound.tap(); closeOverlay('ad-diag'); });
+
+document.querySelectorAll('.diag-mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    Sound.tap();
+    Ads.setAdMode(btn.dataset.mode);
+    renderAdDiag();
+    toast(`Ad mode: ${btn.textContent.trim()}`);
+  });
+});
+
+$('diag-device-add').addEventListener('click', () => {
+  Sound.tap();
+  const input = $('diag-device-input');
+  const val = (input.value || '').trim();
+  if (!val) { toast('Please enter a test device ID'); return; }
+  Ads.addTestDevice(val);
+  input.value = '';
+  renderAdDiag();
+  toast('Test device registered! Reinitializing...');
+});
+
+$('diag-test-banner').addEventListener('click', async () => {
+  Sound.tap();
+  toast('Requesting banner...');
+  await Ads.showBanner();
+  renderAdDiag();
+});
+
+$('diag-test-interstitial').addEventListener('click', async () => {
+  Sound.tap();
+  toast('Triggering interstitial...');
+  await Ads.interstitial();
+  renderAdDiag();
+});
+
+$('diag-test-rewarded').addEventListener('click', async () => {
+  Sound.tap();
+  toast('Triggering rewarded ad...');
+  const ok = await Ads.rewarded();
+  renderAdDiag();
+  toast(ok ? 'Rewarded ad completed!' : 'Rewarded ad dismissed');
+});
+
+$('diag-refresh-btn').addEventListener('click', async () => {
+  Sound.tap();
+  toast('Reinitializing AdMob SDK...');
+  await Ads.init();
+  renderAdDiag();
+  toast('Ad diagnostics refreshed');
+});
 // Pause music when the app goes to the background.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { Music.stop(); return; }
@@ -700,6 +929,7 @@ function beginLevel(data, meta) {
   $('overlay').classList.add('hidden');
   $('intro').classList.add('hidden');
   $('confirm').classList.add('hidden');
+  $('leave-confirm').classList.add('hidden');
   $('choice').classList.add('hidden');
   $('combo').classList.remove('show', 'big');
   $('toast').classList.remove('show');
@@ -843,7 +1073,7 @@ function win() {
   if (game.daily) {
     const firstTime = !Save.dailyResult(game.daily);
     newBest = Save.recordDaily(game.daily, stars, game.score); best = Save.dailyResult(game.daily).score;
-    coins = firstTime ? 100 + stars * 15 : 10 + stars * 5;
+    coins = firstTime ? 40 + stars * 10 : 8 + stars * 3;
     rewards.push({ label: firstTime ? 'Daily challenge' : 'Daily replay', val: coins });
     if (firstTime) s.stats.dailies++;
   } else {
@@ -852,11 +1082,11 @@ function win() {
     isLast = indexInChapter(game.level) === LEVELS_PER_CHAPTER - 1;
     s.winStreak++;
     s.bestWinStreak = Math.max(s.bestWinStreak, s.winStreak);
-    const base = 20 + stars * 10; coins += base; rewards.push({ label: `${stars}-star clear`, val: base });
-    if (firstTime) { coins += 20; rewards.push({ label: 'First clear', val: 20 }); s.stats.levels++; if (stars === 3) s.stats.perfect++; }
-    if (game.maxCombo >= 5) { const b = Math.min(game.maxCombo, 15) * 2; coins += b; rewards.push({ label: `x${game.maxCombo} combo`, val: b }); }
-    if (s.winStreak >= 2) { const b = Math.min(s.winStreak, 6) * 5; coins += b; rewards.push({ label: `${s.winStreak} in a row`, val: b }); }
-    if (isLast && firstTime) { coins += 100; rewards.push({ label: 'Chapter complete!', val: 100 }); }
+    const base = 8 + stars * 3; coins += base; rewards.push({ label: `${stars}-star clear`, val: base });
+    if (firstTime) { coins += 5; rewards.push({ label: 'First clear', val: 5 }); s.stats.levels++; if (stars === 3) s.stats.perfect++; }
+    if (game.maxCombo >= 5) { const b = Math.min(Math.floor(game.maxCombo / 4), 3); if (b > 0) { coins += b; rewards.push({ label: `x${game.maxCombo} combo`, val: b }); } }
+    if (s.winStreak >= 2) { const b = Math.min(s.winStreak, 3); coins += b; rewards.push({ label: `${s.winStreak} in a row`, val: b }); }
+    if (isLast && firstTime) { coins += 40; rewards.push({ label: 'Chapter complete!', val: 40 }); }
   }
   s.stats.playMs += elapsed;
   s.stats.maxCombo = Math.max(s.stats.maxCombo, game.maxCombo);
@@ -980,6 +1210,51 @@ async function shareDaily(stars) {
   }
 }
 
+// Progress detection: true if level has started and player has taken any action (moves, mistakes, hints)
+function hasProgressOnCurrentLevel() {
+  const isGameScreen = document.getElementById('screen-game')?.classList.contains('active');
+  if (!isGameScreen || !game.data || game.over) return false;
+  const untouched = game.moves === game.data.moves && game.hints === 0 && game.mistakes === 0;
+  return !untouched;
+}
+
+function openLeaveConfirm() {
+  const isDaily = !!game.daily;
+  $('leave-confirm-msg').textContent = isDaily
+    ? 'Your progress on today\'s challenge will be lost if you go back.'
+    : `Your progress on level ${game.level} will be lost if you go back.`;
+  $('leave-confirm').classList.remove('hidden');
+  board.locked = true;
+}
+
+function closeLeaveConfirm() {
+  $('leave-confirm').classList.add('hidden');
+  if (!game.over) board.locked = false;
+}
+
+// In-game topbar back button: confirms if moves were made, else exits to home immediately
+$('btn-game-back').addEventListener('click', () => {
+  Sound.tap();
+  if (hasProgressOnCurrentLevel()) {
+    openLeaveConfirm();
+    return;
+  }
+  show('home');
+});
+$('leave-confirm-no').addEventListener('click', () => {
+  Sound.tap();
+  closeLeaveConfirm();
+});
+$('leave-confirm-yes').addEventListener('click', () => {
+  Sound.tap();
+  closeLeaveConfirm();
+  if (!game.daily && hasProgressOnCurrentLevel()) {
+    Save.get().winStreak = 0;
+    Save.commit();
+  }
+  show('home');
+});
+
 // Restart asks first once the level has been touched; an untouched board restarts at once.
 function restartLevel() { game.daily ? startDaily() : startLevel(game.level); }
 function openConfirm() {
@@ -1029,6 +1304,71 @@ $('choice-ad').addEventListener('click', async () => {
   if (ok && !game.over) { Sound.buy(); giveHint(); } else if (!ok) toast('Ad not completed');
 });
 
+// Native Android hardware/gesture Back Button listener (via Capacitor App plugin)
+function setupCapacitorBackHandler() {
+  const capApp = window.Capacitor?.Plugins?.App || (window.Capacitor?.registerPlugin ? window.Capacitor.registerPlugin('App') : null);
+  if (capApp && typeof capApp.addListener === 'function') {
+    try {
+      capApp.addListener('backButton', () => {
+        if (!$('leave-confirm').classList.contains('hidden')) {
+          closeLeaveConfirm();
+          return;
+        }
+        if (!$('confirm').classList.contains('hidden')) {
+          closeConfirm();
+          return;
+        }
+        if (!$('choice').classList.contains('hidden')) {
+          closeChoice();
+          return;
+        }
+        if (!$('settings').classList.contains('hidden')) {
+          closeOverlay('settings');
+          return;
+        }
+        if (!$('ad-diag').classList.contains('hidden')) {
+          closeOverlay('ad-diag');
+          return;
+        }
+        if (!$('themes').classList.contains('hidden')) {
+          closeOverlay('themes');
+          return;
+        }
+        if (!$('trophies').classList.contains('hidden')) {
+          closeOverlay('trophies');
+          return;
+        }
+        if (!$('reward').classList.contains('hidden')) {
+          $('reward').classList.add('hidden');
+          return;
+        }
+        if (!$('intro').classList.contains('hidden')) {
+          $('intro').classList.add('hidden');
+          board.locked = false;
+          return;
+        }
+
+        if (hasProgressOnCurrentLevel()) {
+          openLeaveConfirm();
+          return;
+        }
+
+        const activeScreen = document.querySelector('.screen.active');
+        if (activeScreen && activeScreen.id !== 'screen-home') {
+          show('home');
+          return;
+        }
+
+        if (typeof capApp.exitApp === 'function') {
+          capApp.exitApp();
+        }
+      });
+    } catch (e) {
+      console.warn('[Capacitor App] backButton listener error:', e);
+    }
+  }
+}
+
 // ---------- boot ----------
 Save.onTamper((reason) => {
   setTimeout(() => {
@@ -1041,9 +1381,25 @@ Sound.setEnabled(Save.get().sound !== false);
 Music.setEnabled(Save.get().music !== false);
 history.replaceState(null, '');   // a reload must not inherit a stale screen entry
 applyTheme(Save.theme());
+setupCapacitorBackHandler();
+// Initialize network connectivity monitoring
+Network.init();
+Network.onChange((online) => {
+  if (online) {
+    Ads.onNetworkRestored();
+  }
+});
 // Ads: a bottom banner that the layout makes room for; interstitials and rewarded ads are wired above.
 Ads.init({ onBannerHeight: h => document.documentElement.style.setProperty('--ad-h', h + 'px') }).then(() => Ads.showBanner());
 show('home');                     // also runs the daily login check
-window.addEventListener('keydown', e => { if (e.key === 'Escape') show('home'); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (hasProgressOnCurrentLevel()) {
+      openLeaveConfirm();
+    } else {
+      show('home');
+    }
+  }
+});
 // Expose for quick console debugging during development.
-window.__arrow = { startLevel, startDaily, generateLevel, generateDaily, Save, board, game, Sound, Music, Ads, Haptics, showReward, openTrophies, openThemes, applyTheme, THEMES, ACH };
+window.__arrow = { startLevel, startDaily, generateLevel, generateDaily, Save, board, game, Sound, Music, Ads, Network, Haptics, showReward, openTrophies, openThemes, applyTheme, THEMES, ACH };

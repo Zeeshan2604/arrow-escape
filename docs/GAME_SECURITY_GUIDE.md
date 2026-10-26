@@ -75,3 +75,26 @@ When distributing through the Google Play Store:
 2. **Play Integrity API**:
    - In Google Play Console under **Release > App Integrity**, enable Play Integrity.
    - This ensures the app is running on a genuine Android device that is certified by Google and hasn't been rooted or tampered with.
+
+---
+
+## 3. AdMob Emulator Testing & Coin Economy Rebalance
+
+### A. AdMob on Android Studio Emulators (`www/js/ads.js`)
+- **Why Live Ads Fail on Emulators**: Google AdMob strictly blocks live ad unit impressions from virtual devices and emulators to protect against invalid traffic penalties, returning `ERROR_CODE_NO_FILL` (Code 3).
+- **Dual-Mode Configuration**: `www/js/ads.js` includes automatic emulator detection and official Google sample ad units:
+  - Banner: `ca-app-pub-3940256099942544/6300978111`
+  - Interstitial: `ca-app-pub-3940256099942544/1033173712`
+  - Rewarded: `ca-app-pub-3940256099942544/5224354917`
+- **Testing in Android Studio**: When launched on any AVD, the app initializes AdMob with `initializeForTesting: true` and `testingDevices: ['EMULATOR']`. Google's test banner will appear at the bottom with the "Test Ad" ribbon, and rewarded ads/interstitials will fill with 100% reliability.
+- **For Release Builds**: When building your final signed APK/AAB for the Play Store, set `TEST_MODE.useTestAds = false` in `www/js/ads.js` to serve your live publisher ad units.
+
+### B. Coin Economy Rebalance (`www/js/main.js` & `www/js/storage.js`)
+- **Starting Coins**: Reduced from 200 to 100.
+- **Level Win Rewards**:
+  - Base clear: `8 + stars * 3` (11 for 1 star, 14 for 2 stars, 17 for 3 stars)
+  - First-time clear bonus: `+5` (brings 3-star clear to 22 coins)
+  - Combos and Win Streaks: Capped at `+2 to +4` coins
+  - Average level clear reward: **15–25 coins**
+- **Shop Balance**: With hints priced at 30 coins and extra moves at 50 coins, players must beat 1–2 levels to afford 1 hint, preventing hint spamming while keeping voluntary rewarded ads valuable.
+

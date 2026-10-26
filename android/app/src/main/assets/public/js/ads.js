@@ -3,7 +3,7 @@
 // GameDistribution, CrazyGames, or custom web ad adapters).
 //
 // Placements (designed to be player-friendly and non-spammy):
-//   banner       - optional adaptive banner at screen bottom (native only)
+//   banner       - adaptive banner at screen bottom (native only)
 //   interstitial - only when the player taps Next after a win, at most every
 //                  INTERSTITIAL_EVERY wins, never within INTERSTITIAL_GAP_MS of
 //                  the last one, and never before level INTERSTITIAL_MIN_LEVEL
@@ -16,27 +16,104 @@
 import { Save } from './storage.js';
 
 // ---- 1. GOOGLE ADMOB CONFIGURATION (MOBILE) ----------------------------
-// Paste your AdMob ad unit IDs here for Android/iOS releases.
-// On mobile, ads remain off until valid IDs are provided.
-// The App ID (with '~') goes in android/app/src/main/AndroidManifest.xml.
-export const AD_CONFIG = {
-  banner: 'ca-app-pub-2045017572246251/9441146752',        // e.g. 'ca-app-pub-1234567890123456/1111111111'
-  interstitial: 'ca-app-pub-2045017572246251/9309199096',  // e.g. 'ca-app-pub-1234567890123456/2222222222'
-  rewarded: 'ca-app-pub-2045017572246251/8922272000',      // e.g. 'ca-app-pub-1234567890123456/3333333333'
+// Live production AdMob ad unit IDs (from user's AdMob console):
+export const LIVE_AD_CONFIG = {
+  banner: 'ca-app-pub-2045017572246251/9441146752',
+  interstitial: 'ca-app-pub-2045017572246251/9309199096',
+  rewarded: 'ca-app-pub-2045017572246251/8922272000',
 };
 
-// Test device IDs (paste your device's hashed ID from Logcat to prevent invalid traffic penalties):
-export const TEST_DEVICES = [];
+// Official Google sample test ad unit IDs (guaranteed 100% fill for emulators and registered test devices):
+// https://developers.google.com/admob/android/test-ads#sample_ad_units
+export const SAMPLE_TEST_AD_CONFIG = {
+  banner: 'ca-app-pub-3940256099942544/6300978111',
+  interstitial: 'ca-app-pub-3940256099942544/1033173712',
+  rewarded: 'ca-app-pub-3940256099942544/5224354917',
+};
+
+const STORAGE_TEST_DEVICES_KEY = 'ae_admob_test_devices';
+const STORAGE_AD_MODE_KEY = 'ae_admob_ad_mode'; // 'auto' | 'test' | 'live'
+
+// Get registered test device IDs from local storage (or default empty list)
+export function getRegisteredTestDevices() {
+  try {
+    const raw = localStorage.getItem(STORAGE_TEST_DEVICES_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.map(s => String(s).trim()).filter(Boolean) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+export function saveRegisteredTestDevices(devices) {
+  try {
+    const clean = Array.from(new Set(devices.map(s => String(s).trim()).filter(Boolean)));
+    localStorage.setItem(STORAGE_TEST_DEVICES_KEY, JSON.stringify(clean));
+    return clean;
+  } catch (e) {
+    return [];
+  }
+}
+
+export function getAdMode() {
+  try {
+    return localStorage.getItem(STORAGE_AD_MODE_KEY) || 'auto';
+  } catch (e) {
+    return 'auto';
+  }
+}
+
+export function setAdMode(mode) {
+  try {
+    localStorage.setItem(STORAGE_AD_MODE_KEY, mode);
+  } catch (e) { /* ignore */ }
+}
+
+export function isEmulator() {
+  const ua = (navigator.userAgent || '').toLowerCase();
+  return (
+    ua.includes('sdk_gphone') ||
+    ua.includes('emulator') ||
+    ua.includes('google_sdk') ||
+    ua.includes('x86') ||
+    ua.includes('vbox86p') ||
+    ua.includes('generic_x86') ||
+    ua.includes('goldfish') ||
+    ua.includes('ranchu')
+  );
+}
+
+export function isTestModeActive() {
+  const mode = getAdMode();
+  if (mode === 'test') return true;
+  if (mode === 'live') return false;
+  // 'auto' mode: active if running in emulator or if any test devices are registered
+  return isEmulator() || getRegisteredTestDevices().length > 0;
+}
+
+export function getActiveAdConfig() {
+  const mode = getAdMode();
+  if (mode === 'live') return LIVE_AD_CONFIG;
+  if (mode === 'test') return SAMPLE_TEST_AD_CONFIG;
+  // 'auto': test IDs if in emulator or has registered test device, otherwise sample test IDs during testing
+  return isTestModeActive() ? SAMPLE_TEST_AD_CONFIG : LIVE_AD_CONFIG;
+}
+
+export const AD_CONFIG = {
+  get banner() { return getActiveAdConfig().banner; },
+  get interstitial() { return getActiveAdConfig().interstitial; },
+  get rewarded() { return getActiveAdConfig().rewarded; },
+};
 
 // ---- 2. WEB AD PARTNER CONFIGURATION (BROWSER) -------------------------
-// If publishing to the web or HTML5 game portals, configure provider details:
 export const WEB_AD_CONFIG = {
-  enabled: false,           // Set to true when embedding live web ad tags
-  provider: 'generic',      // 'generic' | 'adsense' | 'gamedistribution' | 'crazygames'
-  gameId: '',               // Partner game identifier if required by portal
+  enabled: false,
+  provider: 'generic',
+  gameId: '',
 };
 
-// Non-spammy guardrails for interstitials:
+// Guardrails for interstitials:
 const INTERSTITIAL_EVERY = 3;       // At most once every 3 level wins
 const INTERSTITIAL_GAP_MS = 150000; // Minimum 2.5 minutes between interstitials
 const INTERSTITIAL_MIN_LEVEL = 6;   // Never show before level 6 (protect tutorial)
@@ -51,26 +128,83 @@ let winsSinceAd = 0;
 let lastInterstitialAt = 0;
 let interstitialLoaded = false;
 let rewardedLoaded = false;
+let bannerVisible = false;
 let onBannerHeight = () => {};
+
+// Diagnostics tracking for in-game developer settings & troubleshooting
+const diagnostics = {
+  initialized: false,
+  initError: null,
+  bannerState: 'idle',       // 'idle' | 'loading' | 'loaded' | 'failed'
+  bannerError: null,
+  interstitialState: 'idle', // 'idle' | 'loading' | 'loaded' | 'failed'
+  interstitialError: null,
+  rewardedState: 'idle',     // 'idle' | 'loading' | 'loaded' | 'failed'
+  rewardedError: null,
+  lastEvent: 'None',
+  lastEventTime: 0,
+};
+
+function formatAdmobError(err) {
+  if (!err) return 'Unknown error';
+  if (typeof err === 'string') return err;
+  if (err.message) return err.message;
+  if (typeof err.code !== 'undefined') {
+    const codes = {
+      0: 'ERROR_CODE_INTERNAL_ERROR (0)',
+      1: 'ERROR_CODE_INVALID_REQUEST (1: Check ad unit ID & App ID)',
+      2: 'ERROR_CODE_NETWORK_ERROR (2: Check internet connection)',
+      3: 'ERROR_CODE_NO_FILL (3: No ad inventory or unregistered test device)',
+    };
+    return codes[err.code] || `Error code ${err.code}`;
+  }
+  return JSON.stringify(err);
+}
+
+function recordEvent(name, err = null) {
+  diagnostics.lastEvent = name + (err ? `: ${formatAdmobError(err)}` : '');
+  diagnostics.lastEventTime = Date.now();
+  console.log(`[AdMob Event] ${diagnostics.lastEvent}`);
+}
 
 // ---------- native helpers ----------
 async function prepareInterstitial() {
-  if (!nativeReady) return;
+  if (!nativeReady || !plugin) return;
+  const adId = AD_CONFIG.interstitial;
   try {
-    await plugin.prepareInterstitial({ adId: AD_CONFIG.interstitial });
+    diagnostics.interstitialState = 'loading';
+    diagnostics.interstitialError = null;
+    console.log('[AdMob] Preloading interstitial with unit ID:', adId);
+    await plugin.prepareInterstitial({ adId });
+    diagnostics.interstitialState = 'loaded';
     interstitialLoaded = true;
+    recordEvent('Interstitial preloaded');
   } catch (e) {
+    const msg = formatAdmobError(e);
+    diagnostics.interstitialState = 'failed';
+    diagnostics.interstitialError = msg;
     interstitialLoaded = false;
+    recordEvent('Interstitial preload failed', e);
   }
 }
 
 async function prepareRewarded() {
-  if (!nativeReady) return;
+  if (!nativeReady || !plugin) return;
+  const adId = AD_CONFIG.rewarded;
   try {
-    await plugin.prepareRewardVideoAd({ adId: AD_CONFIG.rewarded });
+    diagnostics.rewardedState = 'loading';
+    diagnostics.rewardedError = null;
+    console.log('[AdMob] Preloading rewarded video with unit ID:', adId);
+    await plugin.prepareRewardVideoAd({ adId });
+    diagnostics.rewardedState = 'loaded';
     rewardedLoaded = true;
+    recordEvent('Rewarded video preloaded');
   } catch (e) {
+    const msg = formatAdmobError(e);
+    diagnostics.rewardedState = 'failed';
+    diagnostics.rewardedError = msg;
     rewardedLoaded = false;
+    recordEvent('Rewarded preload failed', e);
   }
 }
 
@@ -99,7 +233,6 @@ export const Ads = {
     onBannerHeight = opts.onBannerHeight || onBannerHeight;
 
     if (!isNative()) {
-      // Running on web browser: check if a web ad partner SDK hook is present
       if (window.aiStudioWebAds && typeof window.aiStudioWebAds.init === 'function') {
         try { await window.aiStudioWebAds.init(WEB_AD_CONFIG); } catch (e) { /* ignore */ }
       }
@@ -108,12 +241,26 @@ export const Ads = {
 
     if (!configured()) {
       nativeReady = false;
-      return; // Real IDs not pasted yet: native ads remain cleanly disabled
+      diagnostics.initError = 'Ad unit IDs not fully configured';
+      console.warn('[AdMob] Ad unit IDs not fully configured');
+      return;
     }
 
     try {
       plugin = window.Capacitor.registerPlugin('AdMob');
-      await plugin.initialize({ testingDevices: TEST_DEVICES });
+      const testActive = isTestModeActive();
+      const testDevices = ['EMULATOR', ...getRegisteredTestDevices()];
+
+      console.log(`[AdMob] Initializing plugin (testActive=${testActive}, devices=${testDevices.length})...`);
+      
+      await plugin.initialize({
+        testingDevices: testDevices,
+        initializeForTesting: testActive,
+      });
+
+      diagnostics.initialized = true;
+      diagnostics.initError = null;
+      recordEvent('SDK initialized');
 
       // Handle GDPR / UMP Consent if required
       try {
@@ -121,34 +268,132 @@ export const Ads = {
         if (info && info.isConsentFormAvailable && info.status === 'REQUIRED') {
           await plugin.showConsentForm();
         }
-      } catch (e) { /* consent optional / unconfigured */ }
+      } catch (e) {
+        console.warn('[AdMob] Consent check skipped:', e);
+      }
 
+      // Set up native event listeners
       try {
         plugin.addListener('bannerAdSizeChanged', s => onBannerHeight((s && s.height) || 0));
+        plugin.addListener('bannerAdLoaded', () => {
+          diagnostics.bannerState = 'loaded';
+          diagnostics.bannerError = null;
+          bannerVisible = true;
+          recordEvent('Banner loaded');
+        });
+        plugin.addListener('bannerAdFailedToLoad', err => {
+          diagnostics.bannerState = 'failed';
+          diagnostics.bannerError = formatAdmobError(err);
+          recordEvent('Banner failed to load', err);
+        });
+        plugin.addListener('interstitialAdLoaded', () => {
+          diagnostics.interstitialState = 'loaded';
+          diagnostics.interstitialError = null;
+          interstitialLoaded = true;
+          recordEvent('Interstitial loaded');
+        });
+        plugin.addListener('interstitialAdFailedToLoad', err => {
+          diagnostics.interstitialState = 'failed';
+          diagnostics.interstitialError = formatAdmobError(err);
+          interstitialLoaded = false;
+          recordEvent('Interstitial failed', err);
+        });
+        plugin.addListener('onRewardedVideoAdLoaded', () => {
+          diagnostics.rewardedState = 'loaded';
+          diagnostics.rewardedError = null;
+          rewardedLoaded = true;
+          recordEvent('Rewarded loaded');
+        });
+        plugin.addListener('onRewardedVideoAdFailedToLoad', err => {
+          diagnostics.rewardedState = 'failed';
+          diagnostics.rewardedError = formatAdmobError(err);
+          rewardedLoaded = false;
+          recordEvent('Rewarded failed', err);
+        });
       } catch (e) { /* ignore */ }
 
       nativeReady = true;
+      console.log('[AdMob] Native ready! Using banner:', AD_CONFIG.banner);
       prepareInterstitial();
       prepareRewarded();
     } catch (e) {
+      console.error('[AdMob] Initialization exception:', e);
+      diagnostics.initialized = false;
+      diagnostics.initError = formatAdmobError(e);
       nativeReady = false;
+    }
+  },
+
+  // Called when internet connection is restored to refresh ads
+  async onNetworkRestored() {
+    console.log('[AdMob] Network restored! Checking ad status...');
+    if (!isNative() || !nativeReady) return;
+
+    if (!interstitialLoaded) {
+      prepareInterstitial();
+    }
+    if (!rewardedLoaded) {
+      prepareRewarded();
+    }
+    if (!bannerVisible && !Save.isAdFree()) {
+      this.showBanner();
     }
   },
 
   // Whether ads can be served on current platform
   available() {
     if (isNative()) return nativeReady;
-    return true; // Web is always capable (falls back smoothly to instant grant)
+    return true; // Web falls back smoothly to instant grant
   },
 
-  // Whether rewarded ads can be offered
   rewardedAvailable() {
     if (isNative()) return nativeReady && rewardedLoaded;
-    return true; // Web always offers the rewarded option
+    return true;
   },
 
   isAdFree() {
     return Save.isAdFree();
+  },
+
+  getDiagnostics() {
+    return {
+      ...diagnostics,
+      isNative: isNative(),
+      nativeReady,
+      isEmulator: isEmulator(),
+      isTestMode: isTestModeActive(),
+      adMode: getAdMode(),
+      testDevices: getRegisteredTestDevices(),
+      activeConfig: getActiveAdConfig(),
+      interstitialLoaded,
+      rewardedLoaded,
+      bannerVisible,
+    };
+  },
+
+  addTestDevice(deviceId) {
+    if (!deviceId) return;
+    const current = getRegisteredTestDevices();
+    const cleanId = String(deviceId).trim().toUpperCase();
+    if (!current.includes(cleanId)) {
+      current.push(cleanId);
+      saveRegisteredTestDevices(current);
+      console.log(`[AdMob] Test device added: ${cleanId}. Reinitializing...`);
+      this.init({ onBannerHeight });
+    }
+  },
+
+  removeTestDevice(deviceId) {
+    const current = getRegisteredTestDevices().filter(id => id !== deviceId);
+    saveRegisteredTestDevices(current);
+    console.log(`[AdMob] Test device removed: ${deviceId}. Reinitializing...`);
+    this.init({ onBannerHeight });
+  },
+
+  setAdMode(mode) {
+    setAdMode(mode);
+    console.log(`[AdMob] Ad mode changed to: ${mode}. Reinitializing...`);
+    this.init({ onBannerHeight });
   },
 
   async showBanner() {
@@ -157,37 +402,50 @@ export const Ads = {
       onBannerHeight(0);
       return;
     }
-    if (!isNative() || !nativeReady) {
+    if (!isNative() || !nativeReady || !plugin) {
       onBannerHeight(0);
       return;
     }
+    const adId = AD_CONFIG.banner;
     try {
+      diagnostics.bannerState = 'loading';
+      diagnostics.bannerError = null;
+      console.log('[AdMob] Showing banner with ID:', adId);
       await plugin.showBanner({
-        adId: AD_CONFIG.banner,
+        adId,
         adSize: 'ADAPTIVE_BANNER',
         position: 'BOTTOM_CENTER',
         margin: 0,
       });
+      bannerVisible = true;
+      recordEvent('Banner show request dispatched');
     } catch (e) {
+      const msg = formatAdmobError(e);
+      diagnostics.bannerState = 'failed';
+      diagnostics.bannerError = msg;
+      recordEvent('showBanner failed', e);
       onBannerHeight(0);
     }
   },
 
   async hideBanner() {
-    if (!isNative() || !nativeReady) {
+    if (!isNative() || !nativeReady || !plugin) {
       onBannerHeight(0);
       return;
     }
-    try { await plugin.hideBanner(); } catch (e) { /* ignore */ }
+    try {
+      await plugin.hideBanner();
+      bannerVisible = false;
+      diagnostics.bannerState = 'idle';
+    } catch (e) { /* ignore */ }
     onBannerHeight(0);
   },
 
   async resumeBanner() {
-    if (Save.isAdFree() || !isNative() || !nativeReady) return;
+    if (Save.isAdFree() || !isNative() || !nativeReady || !plugin) return;
     try { await plugin.resumeBanner(); } catch (e) { /* ignore */ }
   },
 
-  // Called after winning a level to determine if an interstitial should be triggered
   shouldInterstitial(level) {
     if (Save.isAdFree()) return false;
     if (!this.available() || level < INTERSTITIAL_MIN_LEVEL) return false;
@@ -197,55 +455,51 @@ export const Ads = {
     return true;
   },
 
-  // Displays a spaced interstitial ad
   async interstitial() {
     winsSinceAd = 0;
     lastInterstitialAt = Date.now();
 
-    // 1. Web partner hook (if integrated)
     if (!isNative()) {
       if (WEB_AD_CONFIG.enabled && window.aiStudioWebAds && typeof window.aiStudioWebAds.showInterstitial === 'function') {
         try { await window.aiStudioWebAds.showInterstitial(); } catch (e) { /* continue */ }
       }
-      return; // In browser dev, resolves immediately without mock screens
+      return;
     }
 
-    // 2. Native AdMob
-    if (!nativeReady || !interstitialLoaded) {
+    if (!nativeReady || !interstitialLoaded || !plugin) {
       prepareInterstitial();
       return;
     }
 
     try {
+      console.log('[AdMob] Showing interstitial...');
       const dismissed = once(['interstitialAdDismissed', 'interstitialAdFailedToShow'], 60000);
       await plugin.showInterstitial();
-      await dismissed;
+      const res = await dismissed;
+      recordEvent('Interstitial dismissed', res);
     } catch (e) {
-      /* failed to show: continue smoothly without stalling user */
+      recordEvent('showInterstitial failed', e);
     }
 
     interstitialLoaded = false;
+    diagnostics.interstitialState = 'idle';
     prepareInterstitial();
   },
 
-  // Rewarded ad. Resolves true only when the player earned the reward.
   async rewarded() {
-    // 1. Web partner hook or instant browser fulfillment (no mock screens)
     if (!isNative()) {
       if (WEB_AD_CONFIG.enabled && window.aiStudioWebAds && typeof window.aiStudioWebAds.showRewarded === 'function') {
         try {
           const ok = await window.aiStudioWebAds.showRewarded();
           return !!ok;
         } catch (e) {
-          return true; // Fallback to grant perk
+          return true;
         }
       }
-      // Instant fulfillment in web mode without obstructive popup
       return true;
     }
 
-    // 2. Native AdMob
-    if (!nativeReady) return false;
+    if (!nativeReady || !plugin) return false;
     if (!rewardedLoaded) {
       await prepareRewarded();
       if (!rewardedLoaded) return false;
@@ -253,17 +507,23 @@ export const Ads = {
 
     let earned = false;
     try {
-      const handle = plugin.addListener('onRewardedVideoAdReward', () => { earned = true; });
+      console.log('[AdMob] Showing rewarded video...');
+      const handle = plugin.addListener('onRewardedVideoAdReward', (item) => {
+        console.log('[AdMob] Rewarded ad reward earned:', item);
+        earned = true;
+      });
       const dismissed = once(['onRewardedVideoAdDismissed', 'onRewardedVideoAdFailedToShow'], 120000);
       const item = await plugin.showRewardVideoAd();
       if (item && typeof item.amount === 'number' && item.amount > 0) earned = true;
       await dismissed;
       try { (await handle).remove(); } catch (e) { /* ignore */ }
+      recordEvent(`Rewarded video completed (earned=${earned})`);
     } catch (e) {
-      /* failed to show */
+      recordEvent('showRewardVideoAd failed', e);
     }
 
     rewardedLoaded = false;
+    diagnostics.rewardedState = 'idle';
     prepareRewarded();
     return earned;
   },

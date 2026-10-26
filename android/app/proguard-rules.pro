@@ -1,12 +1,11 @@
 # ProGuard / R8 Obfuscation & Security Rules for Arrow Escape
 # Secures the APK against reverse engineering, decompilation, and tampering.
 
-# 1. Strip debug logging and line numbers in release builds
+# 1. Strip verbose and debug logging in release builds (keep info/warning/error for AdMob & system diagnostics)
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(...);
     public static int d(...);
-    public static int i(...);
 }
 
 -renamesourcefileattribute SourceFile
