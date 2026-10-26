@@ -333,18 +333,20 @@ function buildCandidate(p, rng) {
 
 function generate(p, seed, label) {
   const rng = makeRng(seed);
-  const tries = p.lock > 0 ? 25 : 14;
+  const tries = p.lock > 0 ? 30 : 16;
   let best = null;
+  let fallback = null;
   for (let i = 0; i < tries; i++) {
     const c = buildCandidate(p, rng);
-    if (c.arrows < p.arrows * 0.8) continue; // too sparse, retry
-    if (p.lock > 0 && !c.keyPlaced) continue; // ensure key is blocked on all 4 sides
+    if (!fallback || c.arrows > fallback.arrows) fallback = c;
+    if (c.arrows < p.arrows * 0.75) continue; // too sparse, retry
+    if (p.lock > 0 && !c.keyPlaced) continue; // prefer candidates with key blocked on all 4 sides
     if (!best) { best = c; continue; }
     // Early levels: easiest (most free arrows). Otherwise: hardest.
     if (p.tutorial ? c.free > best.free : c.free < best.free) best = c;
   }
-  if (!best) best = buildCandidate(p, rng);
-  const moves = best.arrows + best.iceCount + p.slack;
+  if (!best) best = fallback || buildCandidate(p, rng);
+  const moves = Math.max(best.arrows, best.arrows + best.iceCount + (p.slack || 0));
   return { ...label, chapter: p.chapter, w: best.w, h: best.h, grid: best.grid, moves, arrows: best.arrows, iceCount: best.iceCount, solution: best.solution };
 }
 

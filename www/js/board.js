@@ -15,6 +15,7 @@ function mix(a, b, t) { return a.map((v, i) => Math.round(v + (b[i] - v) * t)); 
 function shade(hex, t, a = 1) { const c = hexToRgb(hex); return rgba(t < 0 ? mix(c, [0, 0, 0], -t) : mix(c, [255, 255, 255], t), a); }
 
 function roundRect(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -61,6 +62,12 @@ export class Board {
   }
 
   load(level, palette) {
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    this.running = false;
+    this.active = true;
     this.level = level;
     this.palette = palette;
     if (this.flightLayer) this.flightLayer.innerHTML = '';
@@ -213,24 +220,42 @@ export class Board {
 
   // Idempotent: (re)starts the frame loop. Called whenever something starts animating.
   start() {
-    if (this.running || !this.level) return;
+    if (!this.level || !this.active) return;
+    if (this.running) {
+      if (performance.now() - this.last < 250) return;
+    }
     this.running = true;
-    this.active = true;
     this.last = performance.now();
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
     const loop = (now) => {
       if (!this.running) return;
-      const dt = Math.min(0.05, (now - this.last) / 1000);
-      this.last = now;
-      this.update(dt);
-      this.draw(dt);
-      if (!this.needsFrame()) { this.running = false; return; }   // park until the next event
-      requestAnimationFrame(loop);
+      try {
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.last) / 1000));
+        this.last = now;
+        this.update(dt);
+        this.draw(dt);
+      } catch (err) {
+        console.error('Board render loop error:', err);
+      }
+      if (!this.needsFrame()) {
+        this.running = false;
+        this.raf = null;
+        return;
+      }
+      this.raf = requestAnimationFrame(loop);
     };
-    requestAnimationFrame(loop);
+    this.raf = requestAnimationFrame(loop);
   }
   stop() {
     this.running = false;
     this.active = false;
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
     clearInterval(this.sweepTimer);
     this.sweepTimer = null;
     if (this.flightLayer) this.flightLayer.innerHTML = '';
@@ -310,6 +335,9 @@ export class Board {
     if (c.key) this.unlockAll();
     this.revealAround(idx);
     this.updateLast();
+    this.wake();
+    // Synchronously redraw right away so canvas never lags behind departing arrow
+    try { this.draw(0); } catch (e) { /* ignore */ }
     this.events.onTap({ type: 'fly', idx, x, y, remaining: this.remaining(), free, key: !!c.key, bonusTaps });
   }
 
@@ -744,23 +772,23 @@ export class Board {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const sw of this.shockwaves) {
-        const prog = Math.min(1, sw.t / sw.dur);
+        const prog = Math.min(1, Math.max(0, sw.t / Math.max(0.01, sw.dur)));
         const ease = easeOutCubic(prog);
-        const r = sw.r0 + (sw.rMax - sw.r0) * ease;
-        const alpha = (1 - prog) * 0.85;
+        const r = Math.max(0.5, sw.r0 + (sw.rMax - sw.r0) * ease);
+        const alpha = Math.max(0, Math.min(1, (1 - prog) * 0.85));
         const lw = Math.max(0.6, (1 - prog) * 3.6);
 
         ctx.beginPath();
         ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
-        ctx.strokeStyle = sw.color;
+        ctx.strokeStyle = sw.color || '#ffd166';
         ctx.globalAlpha = alpha;
         ctx.lineWidth = lw;
         ctx.stroke();
 
         // Inner subtle glow ring
         ctx.beginPath();
-        ctx.arc(sw.x, sw.y, Math.max(1, r - 2), 0, Math.PI * 2);
-        ctx.strokeStyle = sw.glowColor;
+        ctx.arc(sw.x, sw.y, Math.max(0.5, r - 2), 0, Math.PI * 2);
+        ctx.strokeStyle = sw.glowColor || 'rgba(255,255,255,0.75)';
         ctx.globalAlpha = alpha * 0.6;
         ctx.lineWidth = lw * 0.7;
         ctx.stroke();
@@ -770,15 +798,15 @@ export class Board {
 
     // ----- particles (sparkling diamond shards + dots/confetti) -----
     for (const p of this.particles) {
-      const a = 1 - p.t / p.life;
-      ctx.globalAlpha = Math.max(0, a);
+      const a = Math.max(0, Math.min(1, 1 - p.t / Math.max(0.001, p.life)));
+      ctx.globalAlpha = a;
       ctx.fillStyle = p.color;
 
       if (p.shape === 'diamond') {
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.rotate(p.angle);
-        const sz = p.size * (0.6 + 0.4 * a);
+        ctx.rotate(p.angle || 0);
+        const sz = Math.max(0.1, p.size * (0.6 + 0.4 * a));
         ctx.beginPath();
         ctx.moveTo(0, -sz);
         ctx.lineTo(sz * 0.4, 0);
@@ -791,23 +819,25 @@ export class Board {
           ctx.fillStyle = '#ffffff';
           ctx.globalAlpha = Math.max(0, a * 0.85);
           ctx.beginPath();
-          ctx.arc(0, 0, sz * 0.22, 0, Math.PI * 2);
+          ctx.arc(0, 0, Math.max(0.1, sz * 0.22), 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       } else if (p.rect) {
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.t * p.spin);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate((p.t || 0) * (p.spin || 0));
         ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore();
       } else {
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2); ctx.fill();
+        const rad = Math.max(0.1, p.size * a);
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.globalAlpha = 1;
 
     // ----- floating score texts -----
     for (const f of this.floaters) {
-      const k = f.t / 0.9;
-      ctx.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      const k = Math.min(1, f.t / 0.9);
+      const alpha = k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
+      ctx.globalAlpha = alpha;
       ctx.font = `900 ${Math.round(cell * 0.38)}px "Segoe UI", Roboto, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.strokeText(f.text, f.x, f.y);
@@ -897,13 +927,13 @@ export class Board {
     return this.sprite('ov:' + kind, g.sw, g.sh, (c) => {
       c.translate(0, -d / 2);
       if (kind === 'spin') {
-        c.beginPath(); c.arc(0, 0, g.s * 0.42, 0, Math.PI * 2);
+        c.beginPath(); c.arc(0, 0, Math.max(1, g.s * 0.42), 0, Math.PI * 2);
         c.setLineDash([g.s * 0.12, g.s * 0.09]);
         c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = Math.max(2, g.s * 0.06);
         c.shadowColor = 'rgba(0,0,0,0.4)'; c.shadowBlur = 3; c.shadowOffsetY = 1;
         c.stroke();
       } else {
-        const id = parseInt(kind.replace(/\D/g, ''), 10) || 1;
+        const id = parseInt(String(kind).replace(/\D/g, ''), 10) || 1;
         const br = Math.max(8, g.s * 0.18);
         c.translate(g.s * 0.32, -g.s * 0.32);
         c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 5; c.shadowOffsetY = 2;
