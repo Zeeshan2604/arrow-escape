@@ -198,6 +198,69 @@ function shadeHex(hex, t) {
   return `#${((1 << 24) + (nr << 16) + (ng << 8) + nb).toString(16).slice(1)}`;
 }
 
+const CHAPTER_SILHOUETTES = [
+  // 0: Meadow
+  {
+    back: 'M0,210 C240,150 480,250 720,190 C960,130 1200,230 1440,180 L1440,320 L0,320 Z',
+    front: 'M0,240 C200,190 440,270 680,220 C920,170 1160,250 1440,210 L1440,320 L0,320 Z',
+    particleColor: 'rgba(94,226,154,0.5)',
+  },
+  // 1: Ocean
+  {
+    back: 'M0,190 C320,120 520,270 840,170 C1120,80 1300,250 1440,200 L1440,320 L0,320 Z',
+    front: 'M0,230 C280,160 560,290 880,200 C1160,120 1340,270 1440,240 L1440,320 L0,320 Z',
+    particleColor: 'rgba(90,209,255,0.5)',
+  },
+  // 2: Frost
+  {
+    back: 'M0,230 L180,130 L340,210 L560,100 L740,200 L980,90 L1180,220 L1340,120 L1440,210 L1440,320 L0,320 Z',
+    front: 'M0,250 L140,170 L300,240 L500,140 L700,230 L920,130 L1120,250 L1300,160 L1440,230 L1440,320 L0,320 Z',
+    particleColor: 'rgba(185,230,255,0.5)',
+  },
+  // 3: Canyon
+  {
+    back: 'M0,200 L220,200 L280,140 L520,140 L580,220 L820,220 L880,120 L1120,120 L1180,200 L1440,200 L1440,320 L0,320 Z',
+    front: 'M0,230 L180,230 L240,180 L460,180 L520,250 L760,250 L820,160 L1040,160 L1100,230 L1440,230 L1440,320 L0,320 Z',
+    particleColor: 'rgba(255,179,107,0.5)',
+  },
+  // 4: Candy
+  {
+    back: 'M0,220 C200,150 380,150 580,220 C780,290 960,140 1180,200 C1320,240 1380,190 1440,210 L1440,320 L0,320 Z',
+    front: 'M0,250 C180,190 340,190 520,250 C700,310 880,180 1080,230 C1240,270 1340,220 1440,240 L1440,320 L0,320 Z',
+    particleColor: 'rgba(255,143,208,0.5)',
+  },
+  // 5: Jungle
+  {
+    back: 'M0,210 C280,160 420,260 700,180 C980,100 1140,240 1440,170 L1440,320 L0,320 Z',
+    front: 'M0,240 C240,190 460,290 740,220 C980,140 1200,270 1440,210 L1440,320 L0,320 Z',
+    particleColor: 'rgba(168,255,107,0.5)',
+  },
+  // 6: Lava
+  {
+    back: 'M0,250 L240,140 L420,230 L680,110 L860,240 L1100,130 L1300,230 L1440,170 L1440,320 L0,320 Z',
+    front: 'M0,270 L200,180 L380,260 L620,150 L800,270 L1040,170 L1240,260 L1440,210 L1440,320 L0,320 Z',
+    particleColor: 'rgba(255,107,107,0.5)',
+  },
+  // 7: Night
+  {
+    back: 'M0,220 C300,170 500,240 800,180 C1100,120 1300,230 1440,190 L1440,320 L0,320 Z',
+    front: 'M0,250 C260,200 480,270 760,210 C1040,150 1260,260 1440,220 L1440,320 L0,320 Z',
+    particleColor: 'rgba(195,181,255,0.5)',
+  },
+  // 8: Neon
+  {
+    back: 'M0,230 L360,190 L720,230 L1080,190 L1440,230 L1440,320 L0,320 Z',
+    front: 'M0,260 L360,220 L720,260 L1080,220 L1440,260 L1440,320 L0,320 Z',
+    particleColor: 'rgba(123,255,234,0.5)',
+  },
+  // 9: Galaxy
+  {
+    back: 'M0,250 C400,150 800,150 1440,250 L1440,320 L0,320 Z',
+    front: 'M0,270 C360,180 840,180 1440,270 L1440,320 L0,320 Z',
+    particleColor: 'rgba(255,209,102,0.5)',
+  }
+];
+
 export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
   if (!el) return;
   const ch = CHAPTERS[chapterIndex] || CHAPTERS[0];
@@ -239,6 +302,65 @@ export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
   el.style.setProperty('--bg2', bg2);
   el.style.setProperty('--ch-glow1', glow1);
   el.style.setProperty('--ch-glow2', glow2);
+
+  // Update SVG vector silhouettes for this chapter
+  const sil = CHAPTER_SILHOUETTES[chapterIndex] || CHAPTER_SILHOUETTES[0];
+  const pathBack = $('scenery-path-back');
+  const pathFront = $('scenery-path-front');
+  if (pathBack && pathFront) {
+    pathBack.setAttribute('d', sil.back);
+    pathFront.setAttribute('d', sil.front);
+  }
+  const scenery = $('chapter-scenery');
+  if (scenery) scenery.style.color = glow1;
+
+  // Render 8 lightweight ambient floating particles matching chapter
+  const partEl = $('chapter-particles');
+  if (partEl && partEl.dataset.chapter !== String(chapterIndex)) {
+    partEl.dataset.chapter = String(chapterIndex);
+    partEl.innerHTML = Array.from({ length: 8 }, (_, i) => {
+      const left = 5 + (i * 12) + (Math.floor((i * 17) % 7));
+      const size = 3 + (i % 3) * 2;
+      const dur = 7 + (i % 4) * 2;
+      const delay = -(i * 1.2);
+      return `<div class="ambient-particle" style="left:${left}%;width:${size}px;height:${size}px;background:${sil.particleColor};box-shadow:0 0 8px ${sil.particleColor};--dur:${dur}s;--delay:${delay}s;"></div>`;
+    }).join('');
+  }
+}
+
+// Cinematic Chapter Transition Animation
+let chapterTransitionTimer = null;
+export function showChapterTransition(chapterIndex, onDone) {
+  const ch = CHAPTERS[chapterIndex] || CHAPTERS[0];
+  const overlay = $('chapter-transition');
+  if (!overlay) { if (onDone) onDone(); return; }
+
+  $('ct-eyebrow').textContent = `CHAPTER ${chapterIndex + 1}`;
+  $('ct-title').textContent = ch.name;
+  $('ct-desc').textContent = ch.intro || 'Clear all arrows to advance!';
+  $('ct-badge').textContent = `20 Levels · ${ch.mech ? ch.mech.title : 'Meadow'}`;
+  
+  const iconId = ch.mech ? ch.mech.icon : 'play';
+  $('ct-icon').innerHTML = `<svg class="ic"><use href="#i-${iconId}"/></svg>`;
+
+  Sound.milestone();
+  Haptics.clear({ combo: 5 });
+
+  overlay.classList.remove('hidden', 'fade-out');
+  clearTimeout(chapterTransitionTimer);
+
+  const dismiss = () => {
+    clearTimeout(chapterTransitionTimer);
+    overlay.classList.add('fade-out');
+    setTimeout(() => {
+      overlay.classList.add('hidden');
+      overlay.classList.remove('fade-out');
+      if (onDone) onDone();
+    }, 380);
+  };
+
+  overlay.onclick = dismiss;
+  chapterTransitionTimer = setTimeout(dismiss, 1900);
 }
 
 function applyTheme(id) {
@@ -401,6 +523,7 @@ function renderHome() {
   renderCoins();
   // chapter progress strip: levels cleared in the chapter the player is on
   const ci = chapterOf(lvl);
+  applyChapterAtmosphere($('screen-home'), ci, theme);
   let chDone = 0;
   for (let k = ci * LEVELS_PER_CHAPTER + 1; k <= (ci + 1) * LEVELS_PER_CHAPTER; k++) if (Save.starsFor(k)) chDone++;
   $('home-chapter').textContent = `Chapter ${ci + 1} · ${CHAPTERS[ci].name}`;
@@ -785,8 +908,22 @@ function renderLevels() {
   if (cur && cur.offsetTop + cur.offsetHeight > grid.clientHeight) grid.scrollTop = cur.offsetTop - grid.clientHeight / 2 + cur.offsetHeight / 2;
   setTimeout(hints.levels, 0);
 }
-$('chapter-prev').addEventListener('click', () => { if (viewChapter > 0) { viewChapter--; Sound.tap(); renderLevels(); } });
-$('chapter-next').addEventListener('click', () => { if (viewChapter < CHAPTERS.length - 1) { viewChapter++; Sound.tap(); renderLevels(); } });
+$('chapter-prev').addEventListener('click', () => {
+  if (viewChapter > 0) {
+    viewChapter--;
+    Sound.tap();
+    renderLevels();
+    showChapterTransition(viewChapter);
+  }
+});
+$('chapter-next').addEventListener('click', () => {
+  if (viewChapter < CHAPTERS.length - 1) {
+    viewChapter++;
+    Sound.tap();
+    renderLevels();
+    showChapterTransition(viewChapter);
+  }
+});
 
 // ---------- game ----------
 // game.id increments on every level start; timers capture it so a win/lose
@@ -1013,7 +1150,22 @@ function buildTutorial(level) {
     steps.push({ msg: 'No mistakes = 3 stars. Collect them all!', hl: 'hud-stars', until: () => true });
     steps.push({ msg: 'Go for it!', hideAfter: 1500 });
   } else if (level === 4) {
-    steps.push({ msg: 'Tap quickly to build a COMBO for bonus points!', until: () => game.combo >= 2 });
+    const frozenCell = () => {
+      for (let i = 0; i < board.grid.length; i++) {
+        if (board.grid[i] && board.grid[i].ice) return i;
+      }
+      return longestFree();
+    };
+    steps.push({
+      msg: 'Frozen arrow! Tap once to crack the ice coating.',
+      cell: frozenCell,
+      until: r => r.type === 'ice' || r.type === 'fly',
+    });
+    steps.push({
+      msg: 'Ice cracked! Clear arrows rapidly to build a combo.',
+      cell: longestFree,
+      until: () => game.combo >= 1,
+    });
     steps.push({ msg: 'Combo! Keep the rhythm going.', hideAfter: 2000 });
   } else if (level === 5) {
     steps.push({ msg: 'Stuck? A hint shows a safe arrow. 3 are free, extras cost coins.', hl: 'btn-hint', until: () => true });
@@ -1121,8 +1273,14 @@ function win() {
       Sound.tap();
       if (last) { viewChapter = chapterOf(game.level); renderLevels(); show('levels'); return; }
       const next = game.level + 1;
+      const curChap = chapterOf(game.level);
+      const nextChap = chapterOf(next);
       if (wantAd) { primary.disabled = true; try { await Ads.interstitial(); } finally { primary.disabled = false; } }
-      startLevel(next);
+      if (nextChap !== curChap) {
+        showChapterTransition(nextChap, () => startLevel(next));
+      } else {
+        startLevel(next);
+      }
     };
     secondary.textContent = stars < 3 ? 'Replay for 3 stars' : 'Levels';
     secondary.onclick = () => { Sound.tap(); if (stars < 3) startLevel(game.level); else { viewChapter = chapterOf(game.level); renderLevels(); show('levels'); } };

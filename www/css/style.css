@@ -1001,3 +1001,177 @@ button { -webkit-touch-callout: none; }
   font-family: monospace;
 }
 
+/* ==========================================================================
+   MOBILE PERFORMANCE OPTIMIZATIONS & CHAPTER SCENERY
+   ========================================================================== */
+#board {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+.board-wrap {
+  will-change: transform;
+  contain: layout style paint;
+}
+.flight-layer {
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* Ambient Chapter Vector Scenery */
+.ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.chapter-scenery {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 190px;
+  pointer-events: none;
+  color: var(--ch-glow1, rgba(255,255,255,0.22));
+  transition: color 0.6s ease;
+  will-change: transform;
+}
+.scenery-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.chapter-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ambient-particle {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  animation: floatUp var(--dur, 8s) ease-in-out infinite var(--delay, 0s);
+  will-change: transform, opacity;
+}
+@keyframes floatUp {
+  0% { transform: translateY(105vh) scale(0.6); opacity: 0; }
+  15% { opacity: 0.65; }
+  85% { opacity: 0.65; }
+  100% { transform: translateY(-40px) scale(1.1); opacity: 0; }
+}
+
+/* Cinematic Chapter Transition Modal */
+.chapter-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.chapter-transition.fade-out {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.ct-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 20, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: ctFadeIn 0.3s ease forwards;
+}
+.ct-light-sweep {
+  position: absolute;
+  width: 160%;
+  height: 80px;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 25%, #ffd166 50%, rgba(255,255,255,0.3) 75%, transparent 100%);
+  transform: rotate(-25deg);
+  filter: blur(6px);
+  animation: ctSweep 1.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+.ct-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 34px 38px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.65), 0 0 50px var(--ch-glow1, rgba(79,124,255,0.35));
+  animation: ctCardPop 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+  max-width: 330px;
+  width: 86%;
+}
+.ct-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  color: var(--star);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.ct-icon-wrap {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--ch-glow1, #4f7cff), var(--ch-glow2, #ff6b6b));
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.4);
+}
+.ct-icon-wrap .ic {
+  width: 32px;
+  height: 32px;
+  color: #fff;
+}
+.ct-title {
+  margin: 0 0 8px;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.ct-desc {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.ct-badge {
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(255,255,255,0.15);
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+@keyframes ctFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ctSweep {
+  0% { transform: translate(-100%, -100%) rotate(-25deg); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(100%, 100%) rotate(-25deg); opacity: 0; }
+}
+@keyframes ctCardPop {
+  0% { opacity: 0; transform: scale(0.72) translateY(24px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+

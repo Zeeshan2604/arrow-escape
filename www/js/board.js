@@ -97,7 +97,12 @@ export class Board {
   updateLast() {
     const left = [];
     for (let i = 0; i < this.grid.length && left.length < 2; i++) if (this.grid[i] && this.grid[i].kind === ARROW) left.push(i);
+    const prevLast = this.lastIdx;
     this.lastIdx = left.length === 1 ? left[0] : -1;
+    if (this.lastIdx >= 0 && prevLast !== this.lastIdx) {
+      this.lastPulseT = 0;
+      this.wake();
+    }
   }
 
   isFree(idx) {
@@ -203,7 +208,7 @@ export class Board {
   needsFrame() {
     return this.spawnT < 1.2 || this.effects.length > 0 || this.particles.length > 0 || this.shockwaves.length > 0 || this.floaters.length > 0 ||
       (this.hint && this.hint.t < 4) || this.pointer != null || this.shake > 0 || this.hurt > 0 || this.glow > 0 ||
-      this.sweepT != null || this.lastIdx >= 0;
+      this.sweepT != null || (this.lastIdx >= 0 && (this.lastPulseT == null || this.lastPulseT < 2.5));
   }
 
   // Idempotent: (re)starts the frame loop. Called whenever something starts animating.
@@ -479,6 +484,7 @@ export class Board {
     if (this.hurt > 0) this.hurt = Math.max(0, this.hurt - dt);
     if (this.glow > 0) this.glow = Math.max(0, this.glow - dt);
     if (this.hint) this.hint.t += dt;
+    if (this.lastIdx >= 0) this.lastPulseT = (this.lastPulseT || 0) + dt;
 
     // shockwave expansion
     for (const sw of this.shockwaves) sw.t += dt;
@@ -502,6 +508,7 @@ export class Board {
       }
     }
     this.particles = this.particles.filter(p => p.t < p.life);
+    if (this.particles.length > 30) this.particles = this.particles.slice(-30);
     for (const f of this.floaters) { f.t += dt; f.y -= 40 * dt; }
     this.floaters = this.floaters.filter(f => f.t < 0.9);
   }
@@ -740,29 +747,31 @@ export class Board {
     }
 
     // ----- shockwave rings -----
-    for (const sw of this.shockwaves) {
-      const prog = Math.min(1, sw.t / sw.dur);
-      const ease = easeOutCubic(prog);
-      const r = sw.r0 + (sw.rMax - sw.r0) * ease;
-      const alpha = (1 - prog) * 0.85;
-      const lw = Math.max(0.6, (1 - prog) * 3.6);
-
+    if (this.shockwaves.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
-      ctx.strokeStyle = sw.color;
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = lw;
-      ctx.stroke();
+      for (const sw of this.shockwaves) {
+        const prog = Math.min(1, sw.t / sw.dur);
+        const ease = easeOutCubic(prog);
+        const r = sw.r0 + (sw.rMax - sw.r0) * ease;
+        const alpha = (1 - prog) * 0.85;
+        const lw = Math.max(0.6, (1 - prog) * 3.6);
 
-      // Inner subtle glow ring
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, Math.max(1, r - 2), 0, Math.PI * 2);
-      ctx.strokeStyle = sw.glowColor;
-      ctx.globalAlpha = alpha * 0.6;
-      ctx.lineWidth = lw * 0.7;
-      ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+
+        // Inner subtle glow ring
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, Math.max(1, r - 2), 0, Math.PI * 2);
+        ctx.strokeStyle = sw.glowColor;
+        ctx.globalAlpha = alpha * 0.6;
+        ctx.lineWidth = lw * 0.7;
+        ctx.stroke();
+      }
       ctx.restore();
     }
 

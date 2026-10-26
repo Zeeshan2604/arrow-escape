@@ -72,64 +72,82 @@ export function paramsFor(level) {
         tutorial: true, // easy candidate, generous moves
       };
     } else {
-      // Level 4: Medium difficult on 3x3
+      // Level 4: Medium difficult on 3x3 with Ice mechanic!
       return {
         chapter: 0,
         w: 3, h: 3,
-        arrows: 6,      // 6 arrows on a 3x3 board (dense!)
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
+        arrows: 6,      // 6 arrows on 3x3
+        ice: 0.35,      // First frozen arrow obstacle!
+        stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
         slack: 4,
-        bias: 0.95,     // deeper interlocking paths
-        tutorial: false, // selects challenging candidate with fewer initial exits
+        bias: 1.0,      // deeper interlocking paths
+        tutorial: false,
       };
     }
   }
 
-  // Tier 2: Levels 5-9 on a 4x4 grid. Steadily increasing difficulty.
+  // Tier 2: Levels 5-9 on a 4x4 grid. Rapid difficulty & obstacles ramp.
   if (level >= 5 && level <= 9) {
     const t = (level - 5) / 4; // 0..1 across levels 5, 6, 7, 8, 9
-    const arrows = Math.round(lerp(6, 10, t)); // 6, 7, 8, 9, 10 arrows on 4x4
-    const bias = lerp(0.6, 1.0, t);
-    const slack = Math.round(lerp(4, 3, t));
+    const arrows = Math.round(lerp(7, 10, t)); // 7, 8, 9, 10, 10 arrows on 4x4
+    const bias = lerp(0.7, 1.1, t);
+    const slack = level >= 7 ? 3 : 4;
+    const stones = level >= 9 ? 2 : (level >= 6 ? 1 : 0); // Stones appear on Level 6!
+    const ice = level >= 6 ? 0.3 : 0.2;
     return {
       chapter: 0,
       w: 4, h: 4,
       arrows,
-      ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
+      ice,
+      stones,
+      lock: 0, link: 0, spin: 0, fog: 0,
       slack,
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 3: Levels 10-17 on a 5x5 grid. Steadily increasing difficulty.
+  // Tier 3: Levels 10-17 on a 5x5 grid. Keys/Locks on lvl 11, Spinners on lvl 15.
   if (level >= 10 && level <= 17) {
     const t = (level - 10) / 7; // 0..1 across levels 10 to 17
     const arrows = Math.round(lerp(12, 17, t)); // 12 to 17 arrows on 5x5
-    const bias = lerp(0.8, 1.25, t);
-    const slack = Math.round(lerp(4, 3, t));
+    const bias = lerp(0.85, 1.3, t);
+    const slack = level >= 13 ? 3 : 4;
+    const stones = level >= 12 ? 2 : 1;
+    const lock = level >= 11 ? 0.22 : 0; // Golden Key & Locks from Level 11!
+    const spin = level >= 15 ? 0.2 : 0;  // Spinners from Level 15!
     return {
       chapter: 0,
       w: 5, h: 5,
       arrows,
-      ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
+      ice: 0.25,
+      stones,
+      lock,
+      link: 0,
+      spin,
+      fog: 0,
       slack,
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 4: Levels 18-25 on a 6x6 grid. Steadily increasing difficulty.
+  // Tier 4: Levels 18-25 on a 6x6 grid. Linked pairs and complex mechanics.
   if (level >= 18 && level <= 25) {
     const t = (level - 18) / 7; // 0..1 across levels 18 to 25
     const arrows = Math.round(lerp(18, 24, t)); // 18 to 24 arrows on 6x6
-    const bias = lerp(1.0, 1.45, t);
+    const bias = lerp(1.1, 1.5, t);
     const slack = 3;
     return {
       chapter: ci,
       w: 6, h: 6,
       arrows,
-      ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0,
+      ice: 0.25,
+      stones: 2,
+      lock: 0.2,
+      link: 0.2,  // Linked pairs!
+      spin: 0.2,
+      fog: 0,
       slack,
       bias,
       tutorial: false,
@@ -207,6 +225,7 @@ function buildCandidate(p, rng) {
   // Ice: never on the first two arrows of the solution.
   if (p.ice > 0) {
     for (let k = 2; k < n; k++) if (rng.chance(p.ice)) { grid[forward[k]].ice = 1; iceCount++; }
+    if (iceCount === 0 && n > 2) { grid[forward[n - 1]].ice = 1; iceCount++; }
   }
 
   // Key & locks: the key fires early in the solution; locks only on arrows after it.
