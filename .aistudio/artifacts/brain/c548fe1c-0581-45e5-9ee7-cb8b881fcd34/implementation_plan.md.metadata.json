@@ -1,6 +1,6 @@
 {
-  "summary":  "Implementation completed for all 10 requested enhancements in ArrowEscape:\n- 4-sided key arrow blockade generated on key/lock levels\n- Theme button removed from level screen HUD and relocated next to settings on the home screen\n- Chapter change transition sparkles and shockwaves styled dynamically with active theme palette colors\n- In-game HUD aligned with coin counter stacked directly below the score counter and stars centered\n- Tap count strictly calibrated to minimal required moves with 0 slack on higher levels\n- Rapid obstacle progression introducing Ice (lvl 4), Stones (lvl 6), Bonus Tap arrows (lvl 8), Key & Padlocks (lvl 10), Spinners (lvl 12), and Fog (lvl 14)\n- Non-intrusive floating obstacle tutorial card with \"Got It\" button\n- Numbered arrows (badge 1 & 2) placed blocked at level start and granting +1 or +2 bonus taps upon clearance\n- Assets synchronized to Android assets directory and verified clean build.",
-  "updatedAt":  "2026-10-26T18:21:09.960506023Z",
+  "summary":  "Implementation plan for horizontal flame orientation fix, screen-wide wave surge chapter transition, boss level replay reward policy (halved coins, zero power-ups), and contextual settings modal visibility on the level select screen.",
+  "updatedAt":  "2026-10-28T14:37:01.685790800Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

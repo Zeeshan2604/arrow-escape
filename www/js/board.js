@@ -1,4 +1,4 @@
-import { DX, DY, ARROW, STONE, tracePath, neighborsOf } from './levelgen.js';
+import { DX, DY, ARROW, STONE, PORTAL, tracePath, neighborsOf } from './levelgen.js';
 
 // ---------- easing ----------
 const easeOutBack = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
@@ -29,7 +29,7 @@ export class Board {
   constructor(canvas, events) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.events = events;           // { onTap(result) }
+    this.events = events;           // { onTap(result), onPowerupUsed(type) }
     this.level = null;
     this.palette = { colors: ['#5ee29a', '#2bb673'], board: '#16213f' };
     this.effects = [];
@@ -52,6 +52,11 @@ export class Board {
     this.sweepTimer = null;
     this.lastIdx = -1;              // the final arrow gets a pulse
     this.t = 0;
+    this.powerupMode = null;        // 'hammer' | 'swapper' | null
+    this.compassHints = null;       // array of optimal arrow indices [idx1, idx2, idx3]
+    this.compassT = 0;
+    this.activeTrail = 'default';
+    this.activeVfx = 'default';
     // Cap at 2x: 3x canvases on 8x8 boards cost a lot of fill-rate on mid-range phones for no visible gain.
     this.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
     this.flightLayer = document.getElementById('flight-layer');
@@ -277,11 +282,154 @@ export class Board {
     return cy * this.level.w + cx;
   }
 
+  // ---------- power-ups & cosmetics ----------
+  setCustomCosmetics(trail, vfx) {
+    this.activeTrail = trail || 'default';
+    this.activeVfx = vfx || 'default';
+  }
+
+  setPowerupMode(mode) {
+    this.powerupMode = (this.powerupMode === mode) ? null : mode;
+    this.hint = null;
+    this.wake();
+    try { this.draw(0); } catch (e) { /* ignore */ }
+  }
+
+  useHammer(idx) {
+    const c = this.grid[idx];
+    if (!c) return false;
+    const { w } = this.level;
+    const x = idx % w, y = Math.floor(idx / w);
+    this.shake = 0.35;
+    this.burst(x, y, '#ffd166', 22, 1.6);
+    this.shockwaves.push({
+      x: this.pad + (x + 0.5) * this.cell,
+      y: this.pad + (y + 0.5) * this.cell - this.depth / 2,
+      r0: 4,
+      rMax: this.cell * 1.5,
+      t: 0,
+      dur: 0.35,
+      color: '#ffd166',
+      glowColor: 'rgba(255,220,100,0.85)',
+    });
+    if (c.ice) {
+      c.ice = 0;
+      this.effects.push({ type: 'crack', idx, t: 0 });
+    } else if (c.lock) {
+      c.lock = 0;
+      this.effects.push({ type: 'unlock', idx, t: 0 });
+    } else if (c.kind === STONE) {
+      this.grid[idx] = null;
+      Sound.rockBreak?.();
+    } else if (c.kind === ARROW) {
+      this.grid[idx] = null;
+      this.spawnFlyingArrow(x, y, c);
+      this.revealAround(idx);
+      this.updateLast();
+    }
+    const mode = this.powerupMode;
+    this.powerupMode = null;
+    this.events.onPowerupUsed?.(mode || 'hammer', idx);
+    this.wake();
+    try { this.draw(0); } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  useSwapper(idx) {
+    const c = this.grid[idx];
+    if (!c || c.kind !== ARROW) return false;
+    const from = c.dir;
+    c.dir = (c.dir + 1) % 4;
+    this.effects.push({ type: 'spin', idx, t: 0, from });
+    const { w } = this.level;
+    this.burst(idx % w, Math.floor(idx / w), '#5ad1ff', 14, 1.2);
+    const mode = this.powerupMode;
+    this.powerupMode = null;
+    this.events.onPowerupUsed?.(mode || 'swapper', idx);
+    this.wake();
+    try { this.draw(0); } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  showCompass() {
+    const free = this.freeArrows();
+    if (!free.length) return false;
+    this.compassHints = free.slice(0, 3);
+    this.compassT = 0;
+    this.wake();
+    this.events.onPowerupUsed?.('compass', null);
+    try { this.draw(0); } catch (e) { /* ignore */ }
+    return true;
+  }
+
+  detonateBomb(idx) {
+    const { w, h } = this.level;
+    const cx = idx % w, cy = Math.floor(idx / w);
+    this.shake = 0.45;
+    Sound.boom?.();
+    this.shockwaves.push({
+      x: this.pad + (cx + 0.5) * this.cell,
+      y: this.pad + (cy + 0.5) * this.cell - this.depth / 2,
+      r0: 8,
+      rMax: this.cell * 2.3,
+      t: 0,
+      dur: 0.45,
+      color: '#ff4d4d',
+      glowColor: 'rgba(255,100,50,0.9)',
+    });
+    this.burst(cx, cy, '#ff4400', 25, 1.8);
+    this.burst(cx, cy, '#ffd166', 15, 1.4);
+
+    // Demolish stones, shatter ice, unlock locks in 3x3 blast
+    let stoneDestroyed = false;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        const nx = cx + dx, ny = cy + dy;
+        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+          const nIdx = ny * w + nx;
+          const cell = this.grid[nIdx];
+          if (!cell) continue;
+          if (cell.kind === STONE) {
+            this.grid[nIdx] = null;
+            this.burst(nx, ny, '#8d95b3', 18, 1.2);
+            this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
+            stoneDestroyed = true;
+          } else if (cell.kind === ARROW) {
+            if (cell.ice) {
+              cell.ice = 0;
+              this.burst(nx, ny, '#cfeeff', 14);
+              this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
+            }
+            if (cell.lock) {
+              cell.lock = 0;
+              this.burst(nx, ny, '#ffd166', 10);
+              this.effects.push({ type: 'unlock', idx: nIdx, t: 0 });
+            }
+          }
+        }
+      }
+    }
+    if (stoneDestroyed) {
+      setTimeout(() => Sound.rockBreak?.(), 70);
+    }
+  }
+
   // ---------- input ----------
   onPointer(e) {
     if (this.locked || !this.level || this.spawnT < 0.35) return;
     const idx = this.cellAt(e.clientX, e.clientY);
     if (idx < 0) return;
+
+    if (this.powerupMode === 'hammer') {
+      this.useHammer(idx);
+      return;
+    }
+    if (this.powerupMode === 'swapper') {
+      this.useSwapper(idx);
+      return;
+    }
+
     this.tap(idx);
   }
 
@@ -291,8 +439,15 @@ export class Board {
     const { w, h } = this.level;
     const x = idx % w, y = Math.floor(idx / w);
     this.hint = null;
+    this.compassHints = null;
     this.wake();
 
+    if (c.fog) {
+      this.effects.push({ type: 'wiggle', idx, t: 0 });
+      Sound.locked?.();
+      this.events.onTap({ type: 'fog', idx });
+      return;
+    }
     if (c.lock) {
       this.effects.push({ type: 'wiggle', idx, t: 0 });
       this.events.onTap({ type: 'locked', idx });
@@ -329,16 +484,96 @@ export class Board {
     const { w, h } = this.level;
     const x = idx % w, y = Math.floor(idx / w);
     const bonusTaps = c.bonus || (c.link ? (c.link > 2 ? 1 : c.link) : 0);
-    this.spawnFlyingArrow(x, y, c);
+    const isBomb = !!c.bomb;
+    const isBossCore = !!c.bossCore;
+
+    // Check if path goes through a warp portal
+    const path = tracePath(this.grid, w, h, x, y, c.dir);
+    if (path.warped && path.portalA >= 0 && path.portalB >= 0) {
+      this.spawnWarpedFlyingArrow(x, y, c, path.portalA, path.portalB);
+    } else {
+      this.spawnFlyingArrow(x, y, c);
+    }
+
     this.grid[idx] = null;
-    this.impactBurst(x, y, { key: !!c.key, bonus: bonusTaps > 0 });
+    this.impactBurst(x, y, { key: !!c.key, bonus: bonusTaps > 0, bomb: isBomb, bossCore: isBossCore });
+
+    if (isBomb) this.detonateBomb(idx);
     if (c.key) this.unlockAll();
     this.revealAround(idx);
     this.updateLast();
     this.wake();
-    // Synchronously redraw right away so canvas never lags behind departing arrow
     try { this.draw(0); } catch (e) { /* ignore */ }
-    this.events.onTap({ type: 'fly', idx, x, y, remaining: this.remaining(), free, key: !!c.key, bonusTaps });
+    this.events.onTap({
+      type: 'fly',
+      idx,
+      x,
+      y,
+      remaining: this.remaining(),
+      free,
+      key: !!c.key,
+      bonusTaps,
+      bomb: isBomb,
+      bossCore: isBossCore,
+      warped: !!path.warped,
+    });
+  }
+
+  getTrailDecor(trail) {
+    if (trail === 'neon') {
+      return `
+        <div class="trail-glow trail-glow-neon"></div>
+        <div class="trail-lightning-wrap">
+          <svg class="trail-bolt-svg bolt-1" viewBox="0 0 16 100" preserveAspectRatio="none">
+            <path class="lightning-path" d="M8 0 L3 25 L12 35 L4 65 L13 72 L7 100" />
+          </svg>
+          <svg class="trail-bolt-svg bolt-2" viewBox="0 0 16 100" preserveAspectRatio="none">
+            <path class="lightning-path" d="M8 0 L13 22 L4 36 L12 60 L3 75 L8 100" />
+          </svg>
+          <svg class="trail-bolt-svg bolt-3" viewBox="0 0 16 100" preserveAspectRatio="none">
+            <path class="lightning-path" d="M8 0 L4 28 L14 42 L5 68 L11 80 L8 100" />
+          </svg>
+        </div>
+      `;
+    }
+    if (trail === 'flame') {
+      return `
+        <div class="trail-glow trail-glow-flame"></div>
+        <div class="trail-flame-wrap">
+          <div class="trail-flame-tongue tongue-1"></div>
+          <div class="trail-flame-tongue tongue-2"></div>
+          <div class="trail-flame-tongue tongue-3"></div>
+        </div>
+        <i class="trail-ember ember-1"></i>
+        <i class="trail-ember ember-2"></i>
+      `;
+    }
+    if (trail === 'sakura') {
+      return `
+        <div class="trail-glow trail-glow-sakura"></div>
+        <div class="trail-sakura-wrap">
+          <span class="trail-petal petal-1">🌸</span>
+          <span class="trail-petal petal-2">🌸</span>
+          <span class="trail-petal petal-3">🌸</span>
+        </div>
+      `;
+    }
+    if (trail === 'cosmic') {
+      return `
+        <div class="trail-glow trail-glow-cosmic"></div>
+        <div class="trail-cosmic-wrap">
+          <span class="trail-star star-1">✦</span>
+          <span class="trail-star star-2">★</span>
+          <span class="trail-star star-3">✦</span>
+        </div>
+      `;
+    }
+    return `
+      <div class="trail-glow"></div>
+      <i class="trail-line line-1"></i>
+      <i class="trail-line line-2"></i>
+      <i class="trail-line line-3"></i>
+    `;
   }
 
   spawnFlyingArrow(x, y, cellData) {
@@ -357,7 +592,8 @@ export class Board {
     const top = cy - g.s / 2;
 
     const el = document.createElement('div');
-    el.className = `flying-arrow fly-dir-${cellData.dir}`;
+    const trailClass = this.activeTrail && this.activeTrail !== 'default' ? `trail-${this.activeTrail}` : '';
+    el.className = `flying-arrow fly-dir-${cellData.dir} ${trailClass}`.trim();
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.setProperty('--tile-top1', top1);
@@ -373,6 +609,12 @@ export class Board {
     if (cellData.key) {
       badges += `<svg class="flying-key-badge" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
     }
+    if (cellData.bomb) {
+      badges += `<div class="flying-bonus-badge flying-bomb-badge">💣</div>`;
+    }
+    if (cellData.bossCore) {
+      badges += `<div class="flying-bonus-badge flying-boss-badge">👑</div>`;
+    }
     const bonusVal = cellData.bonus || cellData.link;
     if (bonusVal) {
       badges += `<div class="flying-bonus-badge">+${bonusVal}</div>`;
@@ -381,10 +623,7 @@ export class Board {
     el.innerHTML = `
       <div class="arrow-gloss"></div>
       <div class="arrow-trail">
-        <div class="trail-glow"></div>
-        <i class="trail-line line-1"></i>
-        <i class="trail-line line-2"></i>
-        <i class="trail-line line-3"></i>
+        ${this.getTrailDecor(this.activeTrail)}
       </div>
       <svg class="flying-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M4 16 L12 8 L20 16" />
@@ -395,6 +634,122 @@ export class Board {
     el.addEventListener('animationend', () => el.remove());
     setTimeout(() => { if (el.parentNode) el.remove(); }, 600);
     this.flightLayer.appendChild(el);
+  }
+
+  spawnWarpedFlyingArrow(x, y, cellData, portalAIdx, portalBIdx) {
+    if (!this.flightLayer) return;
+    const { w, h } = this.level;
+    const g = this.geo();
+    const ax = portalAIdx % w, ay = Math.floor(portalAIdx / w);
+    const bx = portalBIdx % w, by = Math.floor(portalBIdx / w);
+
+    const [c1, c2] = this.palette.colors;
+    const top1 = cellData.key ? (this.palette.keyColors ? this.palette.keyColors[0] : '#fff1b8') : shade(c1, 0.25);
+    const top2 = cellData.key ? (this.palette.keyColors ? this.palette.keyColors[1] : '#ffb703') : c2;
+    const front = cellData.key ? (this.palette.keyColors ? this.palette.keyColors[2] : '#8a5a00') : shade(c2, -0.45);
+    const chev = cellData.key ? '#5a3a00' : (this.palette.chevron || '#ffffff');
+    const glow = this.palette.glow || 'transparent';
+
+    const cx1 = this.pad + (x + 0.5) * this.cell;
+    const cy1 = this.pad + (y + 0.5) * this.cell - this.depth / 2;
+    const pax = this.pad + (ax + 0.5) * this.cell;
+    const pay = this.pad + (ay + 0.5) * this.cell - this.depth / 2;
+
+    const dx1 = pax - cx1;
+    const dy1 = pay - cy1;
+    const dist1 = Math.hypot(dx1, dy1);
+    const dur1 = Math.max(160, Math.round((dist1 / this.cell) * 80));
+
+    // Stage 1: Arrow travels straight towards Portal A and collapses into it!
+    // IMPORTANT: Use .warping-arrow (NOT .flying-arrow or .fly-dir-*) so CSS arrow-exit-* keyframes do not run!
+    const el1 = document.createElement('div');
+    const trailClass = this.activeTrail && this.activeTrail !== 'default' ? `trail-${this.activeTrail}` : '';
+    el1.className = `warping-arrow chev-dir-${cellData.dir} ${trailClass}`.trim();
+    el1.style.left = `${cx1 - g.s / 2}px`;
+    el1.style.top = `${cy1 - g.s / 2}px`;
+    el1.style.setProperty('--tile-top1', top1);
+    el1.style.setProperty('--tile-top2', top2);
+    el1.style.setProperty('--tile-front', front);
+    el1.style.setProperty('--tile-chev', chev);
+    el1.style.setProperty('--tile-glow', glow);
+    el1.style.setProperty('--arrow-s', `${g.s}px`);
+    el1.style.setProperty('--arrow-d', `${g.d}px`);
+    el1.style.setProperty('--arrow-r', `${g.r}px`);
+
+    let badges = '';
+    if (cellData.key) badges += `<svg class="flying-key-badge" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+    if (cellData.bomb) badges += `<div class="flying-bonus-badge flying-bomb-badge">💣</div>`;
+    if (cellData.bossCore) badges += `<div class="flying-bonus-badge flying-boss-badge">👑</div>`;
+    const bonusVal = cellData.bonus || cellData.link;
+    if (bonusVal) badges += `<div class="flying-bonus-badge">+${bonusVal}</div>`;
+
+    el1.innerHTML = `
+      <div class="arrow-gloss"></div>
+      <div class="arrow-trail">
+        ${this.getTrailDecor(this.activeTrail)}
+      </div>
+      <svg class="flying-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 16 L12 8 L20 16" />
+      </svg>
+      ${badges}
+    `;
+
+    const anim1 = el1.animate([
+      { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 },
+      { transform: `translate3d(${dx1 * 0.85}px, ${dy1 * 0.85}px, 0) scale(0.92) rotate(0deg)`, opacity: 1, offset: 0.85 },
+      { transform: `translate3d(${dx1}px, ${dy1}px, 0) scale(0.05) rotate(270deg)`, opacity: 0 }
+    ], { duration: dur1, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' });
+
+    this.flightLayer.appendChild(el1);
+
+    anim1.onfinish = () => {
+      el1.remove();
+      // Implosion burst & shockwave at Portal A
+      this.burst(ax, ay, '#5ad1ff', 22, 1.6);
+      this.shockwaves.push({
+        x: pax, y: pay, r0: 4, rMax: this.cell * 1.5, t: 0, dur: 0.32, color: '#5ad1ff', glowColor: 'rgba(90,209,255,0.9)'
+      });
+      this.shake = 0.16;
+      Sound.portal?.();
+
+      // Stage 2: Arrow emerges at Portal B and resumes flight outwards in same direction!
+      const pbx = this.pad + (bx + 0.5) * this.cell;
+      const pby = this.pad + (by + 0.5) * this.cell - this.depth / 2;
+
+      // Burst of energy & shockwave at Portal B
+      this.burst(bx, by, '#ff8fd0', 24, 1.8);
+      this.shockwaves.push({
+        x: pbx, y: pby, r0: 4, rMax: this.cell * 1.6, t: 0, dur: 0.32, color: '#ff8fd0', glowColor: 'rgba(255,143,208,0.9)'
+      });
+
+      const el2 = document.createElement('div');
+      el2.className = `flying-arrow fly-dir-${cellData.dir} ${trailClass}`.trim();
+      el2.style.left = `${pbx - g.s / 2}px`;
+      el2.style.top = `${pby - g.s / 2}px`;
+      el2.style.setProperty('--tile-top1', top1);
+      el2.style.setProperty('--tile-top2', top2);
+      el2.style.setProperty('--tile-front', front);
+      el2.style.setProperty('--tile-chev', chev);
+      el2.style.setProperty('--tile-glow', glow);
+      el2.style.setProperty('--arrow-s', `${g.s}px`);
+      el2.style.setProperty('--arrow-d', `${g.d}px`);
+      el2.style.setProperty('--arrow-r', `${g.r}px`);
+
+      el2.innerHTML = `
+        <div class="arrow-gloss"></div>
+        <div class="arrow-trail">
+          ${this.getTrailDecor(this.activeTrail)}
+        </div>
+        <svg class="flying-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 16 L12 8 L20 16" />
+        </svg>
+        ${badges}
+      `;
+
+      el2.addEventListener('animationend', () => el2.remove());
+      setTimeout(() => { if (el2.parentNode) el2.remove(); }, 650);
+      this.flightLayer.appendChild(el2);
+    };
   }
 
   unlockAll() {
@@ -448,21 +803,55 @@ export class Board {
       glowColor: isKey ? 'rgba(255,224,138,0.75)' : (this.palette.glow || 'rgba(255,255,255,0.75)'),
     });
 
-    // 2. Sparkling Diamond Shards (18-24 particles)
-    const count = 18 + Math.floor(Math.random() * 7);
-    const goldPalette = ['#ffd166', '#ffe08a', '#ffb703', '#ffffff'];
-    const themePalette = [shade(c1, 0.35), c1, c2, '#ffffff', '#ffd166'];
-    const palette = isKey ? goldPalette : themePalette;
+    // 2. Custom Impact Burst Particles
+    const count = 22 + Math.floor(Math.random() * 8);
+    let palette;
+    let shape = 'diamond';
+
+    if (opts.bomb) {
+      palette = ['#ff3b30', '#ff9500', '#ffd60a', '#ffffff'];
+      shape = 'flame';
+    } else if (opts.bossCore || isKey) {
+      palette = ['#ffd166', '#ffe08a', '#ffb703', '#ffffff'];
+      shape = 'star';
+    } else if (this.activeTrail === 'sakura') {
+      palette = ['#ffb7d5', '#ffa3c8', '#ffe4ed', '#ff69b4', '#ffffff'];
+      shape = 'petal';
+    } else if (this.activeTrail === 'flame') {
+      palette = ['#ff4500', '#ff9500', '#ffd700', '#ff2200', '#fff3b0'];
+      shape = 'flame';
+    } else if (this.activeTrail === 'neon') {
+      palette = ['#2ef0c6', '#00ffff', '#ff2a85', '#a855f7', '#ffffff'];
+      shape = 'electric';
+    } else if (this.activeTrail === 'cosmic') {
+      palette = ['#c3b5ff', '#a855f7', '#818cf8', '#ffd166', '#ffffff'];
+      shape = 'star';
+    } else if (this.activeTrail === 'starlight') {
+      palette = ['#ffd166', '#ffe08a', '#ffb703', '#ffffff'];
+      shape = 'star';
+    } else if (this.activeVfx === 'crystal') {
+      palette = ['#a5f3fc', '#38bdf8', '#e0f2fe', '#ffffff'];
+      shape = 'diamond';
+    } else if (this.activeVfx === 'firework') {
+      palette = ['#f43f5e', '#8b5cf6', '#10b981', '#f59e0b', '#ffffff'];
+      shape = 'flame';
+    } else if (this.activeVfx === 'electric') {
+      palette = ['#67e8f9', '#a855f7', '#3b82f6', '#ffffff'];
+      shape = 'electric';
+    } else {
+      palette = [shade(c1, 0.35), c1, c2, '#ffffff', '#ffd166'];
+      shape = 'diamond';
+    }
 
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const speed = 90 + Math.random() * 190;
+      const speed = (this.activeVfx === 'firework' || shape === 'electric' ? 140 : 90) + Math.random() * 190;
       const size = 3.5 + Math.random() * 4.5;
       const life = 0.45 + Math.random() * 0.3;
       const color = palette[Math.floor(Math.random() * palette.length)];
 
       this.particles.push({
-        shape: 'diamond',
+        shape,
         x: px,
         y: py,
         vx: Math.cos(angle) * speed,
@@ -519,7 +908,19 @@ export class Board {
       p.t += dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if (p.shape === 'diamond') {
+      if (p.shape === 'petal') {
+        p.vx *= 0.94;
+        p.vy = (p.vy + 45 * dt) * 0.95;
+        p.angle += p.spin * dt;
+      } else if (p.shape === 'flame') {
+        p.vx *= 0.92;
+        p.vy = (p.vy - 60 * dt) * 0.92;
+        p.angle += p.spin * dt;
+      } else if (p.shape === 'electric') {
+        p.vx *= 0.88;
+        p.vy = (p.vy + 20 * dt) * 0.88;
+        p.angle += p.spin * 1.5 * dt;
+      } else if (p.shape === 'star' || p.shape === 'diamond') {
         p.vx *= 0.93;
         p.vy = (p.vy + 70 * dt) * 0.93;
         p.angle += p.spin * dt;
@@ -802,7 +1203,65 @@ export class Board {
       ctx.globalAlpha = a;
       ctx.fillStyle = p.color;
 
-      if (p.shape === 'diamond') {
+      if (p.shape === 'petal') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle || 0);
+        const sz = Math.max(0.1, p.size * (0.6 + 0.5 * a));
+        ctx.beginPath();
+        ctx.moveTo(0, -sz);
+        ctx.quadraticCurveTo(sz * 0.75, -sz * 0.2, sz * 0.2, sz * 0.85);
+        ctx.quadraticCurveTo(-sz * 0.75, -sz * 0.2, 0, -sz);
+        ctx.fill();
+        ctx.restore();
+      } else if (p.shape === 'flame') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle || 0);
+        const sz = Math.max(0.1, p.size * (0.7 + 0.4 * a));
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.2);
+        ctx.quadraticCurveTo(sz * 0.85, 0, 0, sz * 0.85);
+        ctx.quadraticCurveTo(-sz * 0.85, 0, 0, -sz * 1.2);
+        ctx.fill();
+        if (sz > 3.4) {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, sz * 0.1, sz * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (p.shape === 'electric') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle || 0);
+        const sz = Math.max(0.1, p.size * (0.6 + 0.5 * a));
+        ctx.beginPath();
+        ctx.moveTo(-sz * 0.7, -sz);
+        ctx.lineTo(sz * 0.35, -sz * 0.2);
+        ctx.lineTo(-sz * 0.35, sz * 0.3);
+        ctx.lineTo(sz * 0.7, sz);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.8, sz * 0.4);
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      } else if (p.shape === 'star') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle || 0);
+        const sz = Math.max(0.1, p.size * (0.6 + 0.5 * a));
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const r = (k % 2 === 0) ? sz : sz * 0.35;
+          const ang = k * Math.PI / 4;
+          if (k === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+          else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.shape === 'diamond') {
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle || 0);
@@ -864,6 +1323,43 @@ export class Board {
       ctx.restore();
     }
 
+    // ----- compass holographic step highlights -----
+    if (this.compassHints && this.compassHints.length > 0) {
+      for (let i = 0; i < this.compassHints.length; i++) {
+        const hIdx = this.compassHints[i];
+        if (this.grid[hIdx]) {
+          const [cx, cy] = this.cellCenter(hIdx);
+          const pulse = 0.5 + 0.5 * Math.sin(this.t * 8 + i);
+          this.ring(ctx, cx, cy - d / 2, g, '90,209,255', pulse);
+          ctx.save();
+          ctx.translate(cx, cy - d / 2);
+          ctx.beginPath();
+          ctx.arc(0, 0, cell * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(10, 25, 50, 0.88)';
+          ctx.fill();
+          ctx.strokeStyle = '#5ad1ff';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.font = `900 ${Math.round(cell * 0.26)}px "Segoe UI", Roboto, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(i + 1), 0, 1);
+          ctx.restore();
+        }
+      }
+    }
+
+    // ----- power-up targeting reticle border -----
+    if (this.powerupMode) {
+      roundRect(ctx, 0, 0, this.cssW, surfH, 24);
+      ctx.strokeStyle = this.powerupMode === 'hammer' ? 'rgba(255, 180, 0, 0.85)' : 'rgba(90, 209, 255, 0.85)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // ----- red edge flash on mistakes -----
     if (this.hurt > 0) {
       const gr = ctx.createRadialGradient(this.cssW / 2, surfH / 2, Math.min(this.cssW, surfH) * 0.35, this.cssW / 2, surfH / 2, Math.max(this.cssW, surfH) * 0.7);
@@ -873,11 +1369,50 @@ export class Board {
     }
   }
 
+  drawPortalTile(ctx, c, g) {
+    const d = this.depth;
+    const color = c.color || (c.portalId === 'B' ? '#ff8fd0' : '#5ad1ff');
+    ctx.save();
+    ctx.translate(0, -d / 2);
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 5);
+    ctx.beginPath();
+    ctx.arc(0, 0, g.s * 0.44, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3 + pulse * 2;
+    ctx.stroke();
+    ctx.rotate(this.t * 2 * (c.portalId === 'B' ? -1 : 1));
+    ctx.beginPath();
+    ctx.arc(0, 0, g.s * 0.32, 0, Math.PI * 2);
+    ctx.setLineDash([g.s * 0.15, g.s * 0.12]);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, -d / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, g.s * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = '#111528';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = `900 ${Math.round(g.s * 0.26)}px "Segoe UI", Roboto, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(c.portalId || 'P', 0, 1);
+    ctx.restore();
+  }
+
   // Draws one tile (base sprite + live chevron + badges + overlays) centred on its slot.
   drawTile(ctx, c, angle, flashAmt, flying = false) {
     const g = this.geo();
     const d = this.depth;
     if (c.kind === STONE) { this.blit(ctx, this.tileSprite('stone'), g); return; }
+    if (c.kind === PORTAL) { this.drawPortalTile(ctx, c, g); return; }
     const kind = c.fog ? 'fog' : c.key ? 'key' : 'arrow';
     this.blit(ctx, this.tileSprite(kind), g);
 
@@ -916,12 +1451,17 @@ export class Board {
     if (c.spin) this.blit(ctx, this.overlaySprite('spin'), g);
     const bonusVal = c.bonus || c.link;
     if (bonusVal) this.blit(ctx, this.overlaySprite('bonus' + bonusVal), g);
+    if (c.bomb) this.blit(ctx, this.overlaySprite('bomb'), g);
+    if (c.bossCore) {
+      const auraPulse = 0.5 + 0.5 * Math.sin(this.t * 6);
+      this.ring(ctx, 0, 0, g, '255,215,0', auraPulse);
+      this.blit(ctx, this.overlaySprite('bossCore'), g);
+    }
     if (c.ice) this.blit(ctx, this.tileSprite('ice'), g);
     if (c.lock) this.blit(ctx, this.tileSprite('lock'), g);
   }
 
-  // Spinner ring and bonus badges are static per tile, so they are cached too
-  // (shadows and text are the costly parts).
+  // Spinner ring, bomb, bossCore, and bonus badges
   overlaySprite(kind) {
     const g = this.geo(), d = this.depth;
     return this.sprite('ov:' + kind, g.sw, g.sh, (c) => {
@@ -932,6 +1472,21 @@ export class Board {
         c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = Math.max(2, g.s * 0.06);
         c.shadowColor = 'rgba(0,0,0,0.4)'; c.shadowBlur = 3; c.shadowOffsetY = 1;
         c.stroke();
+      } else if (kind === 'bomb') {
+        const br = Math.max(8, g.s * 0.18);
+        c.translate(-g.s * 0.32, -g.s * 0.32);
+        c.beginPath(); c.arc(0, 0, br, 0, Math.PI * 2);
+        c.fillStyle = '#ff4d4d'; c.fill();
+        c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke();
+        c.font = `${Math.round(br * 1.15)}px sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('💣', 0, 1);
+      } else if (kind === 'bossCore') {
+        const br = Math.max(8, g.s * 0.18);
+        c.translate(0, -g.s * 0.34);
+        c.font = `${Math.round(br * 1.4)}px sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText('👑', 0, 0);
       } else {
         const id = parseInt(String(kind).replace(/\D/g, ''), 10) || 1;
         const br = Math.max(8, g.s * 0.18);

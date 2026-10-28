@@ -6,19 +6,35 @@ export const DX = [0, 1, 0, -1];
 export const DY = [-1, 0, 1, 0];
 
 // Cell kinds
-export const EMPTY = 0, ARROW = 1, STONE = 2;
+export const EMPTY = 0, ARROW = 1, STONE = 2, PORTAL = 3;
 
-// Walk from (x,y) in direction d. Returns { clear, blocker, len } where
+// Walk from (x,y) in direction d. Returns { clear, blocker, len, warped, portalA, portalB } where
 // blocker is the index of the first occupied cell, len is cells travelled.
 export function tracePath(grid, w, h, x, y, d) {
   let cx = x + DX[d], cy = y + DY[d], len = 0;
+  let warped = false, portalA = -1, portalB = -1;
   while (cx >= 0 && cy >= 0 && cx < w && cy < h) {
-    const c = grid[cy * w + cx];
-    if (c && c.kind !== EMPTY) return { clear: false, blocker: cy * w + cx, len };
+    const idx = cy * w + cx;
+    const c = grid[idx];
+    if (c) {
+      if (c.kind === PORTAL && !warped && c.partner >= 0) {
+        // Warp through portal A to partner position portal B and continue in same direction
+        warped = true;
+        portalA = idx;
+        portalB = c.partner;
+        const px = c.partner % w;
+        const py = Math.floor(c.partner / w);
+        cx = px + DX[d];
+        cy = py + DY[d];
+        len++;
+        continue;
+      }
+      if (c.kind !== EMPTY) return { clear: false, blocker: idx, len, warped, portalA, portalB };
+    }
     len++;
     cx += DX[d]; cy += DY[d];
   }
-  return { clear: true, blocker: -1, len };
+  return { clear: true, blocker: -1, len, warped, portalA, portalB };
 }
 
 export function neighborsOf(idx, w, h) {
@@ -32,155 +48,250 @@ export function neighborsOf(idx, w, h) {
 
 function lerp(a, b, t) { return a + (b - a) * t; }
 
+// Boss titles per 10-level milestone
+const BOSS_TITLES = {
+  10: 'Core Sentinel',
+  20: 'Grand Core Sentinel',
+  30: 'Abyssal Titan',
+  40: 'Leviathan Matrix',
+  50: 'Frost Colossus',
+  60: 'Glacial Overlord',
+  70: 'Canyon Behemoth',
+  80: 'Gilded Monarch',
+  90: 'Candy Fortress',
+  100: 'Primal Dreadnought',
+};
+
 // Difficulty parameters for a given global level number (1-based).
 export function paramsFor(level) {
   const ci = chapterOf(level);
   const ch = CHAPTERS[ci];
+  const isBoss = (level % 10 === 0);
+  const bossTitle = BOSS_TITLES[level] || `Sector Guardian MK-${Math.floor(level / 10)}`;
 
-  // Tier 1: First 4 rounds (1-4) on a 3x3 grid.
-  // Levels 1-3 are easy (learning basic mechanics, tutorial-assisted).
-  // Level 4 is medium difficult (6 arrows out of 9 cells, Ice obstacle introduced!).
+  // CHAPTER 1 (Meadow, Levels 1-20): Pure Arrows + Locks in climax
+  // Tier 1: Levels 1-4 on 3x3 grid
   if (level >= 1 && level <= 4) {
     if (level === 1) {
       return {
         chapter: 0,
         w: 3, h: 3,
         arrows: 3,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
         slack: 3,
         bias: 0.2,
-        tutorial: true, // picks candidate with max free arrows
+        tutorial: true,
       };
     } else if (level === 2) {
       return {
         chapter: 0,
         w: 3, h: 3,
         arrows: 4,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
         slack: 2,
         bias: 0.35,
-        tutorial: true, // picks candidate with straightforward paths
+        tutorial: true,
       };
     } else if (level === 3) {
       return {
         chapter: 0,
         w: 3, h: 3,
         arrows: 4,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
         slack: 1,
         bias: 0.45,
         tutorial: true,
       };
     } else {
-      // Level 4: Medium difficult on 3x3 with Ice mechanic!
       return {
         chapter: 0,
         w: 3, h: 3,
-        arrows: 6,      // 6 arrows on 3x3
-        ice: 0.35,      // First frozen arrow obstacle!
-        stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0,
+        arrows: 5,
+        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
         slack: 1,
-        bias: 1.0,      // deeper interlocking paths
+        bias: 0.7,
         tutorial: false,
       };
     }
   }
 
-  // Tier 2: Levels 5-9 on a 4x4 grid. Rapid difficulty ramp & obstacle introduction.
-  // Tap count is minimal taps required to solve (slack = 0).
-  if (level >= 5 && level <= 9) {
-    const t = (level - 5) / 4; // 0..1 across levels 5, 6, 7, 8, 9
-    const arrows = Math.round(lerp(7, 10, t)); // 7, 8, 9, 10, 10 arrows on 4x4
-    const bias = lerp(0.8, 1.2, t);
-    const stones = level >= 6 ? (level >= 9 ? 2 : 1) : 0; // Stones appear on Level 6!
-    const bonus = level >= 8 ? 0.35 : 0; // Numbered bonus tap arrows on Level 8!
-    const ice = level >= 6 ? 0.25 : 0.2;
+  // Tier 2: Levels 5-15 on 4x4 grid (Minimal moves slack: 0)
+  if (level >= 5 && level <= 15) {
+    const t = (level - 5) / 10;
+    const arrows = Math.round(lerp(7, 12, t));
+    const bias = lerp(0.85, 1.35, t);
+    const bonus = level >= 8 ? 0.35 : 0;
+
     return {
       chapter: 0,
       w: 4, h: 4,
       arrows,
-      ice,
-      stones,
-      lock: 0, link: 0, spin: 0, fog: 0, bonus,
-      slack: 0, // exact minimal taps required!
+      ice: 0,
+      stones: 0,
+      lock: 0,
+      link: 0,
+      spin: 0,
+      fog: 0,
+      bonus,
+      bomb: 0,
+      portal: 0,
+      boss: isBoss,
+      bossTitle: isBoss ? bossTitle : null,
+      slack: 0,
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 3: Levels 10-17 on a 5x5 grid.
-  // Keys/Locks on lvl 10 (key arrow blocked from all 4 sides), Spinners on lvl 12, Fog on lvl 14.
-  if (level >= 10 && level <= 17) {
-    const t = (level - 10) / 7; // 0..1 across levels 10 to 17
-    const arrows = Math.round(lerp(12, 17, t)); // 12 to 17 arrows on 5x5
-    const bias = lerp(0.9, 1.35, t);
-    const stones = level >= 13 ? 2 : 1;
-    const lock = (level >= 10 && level !== 12 && level !== 14) ? 0.25 : (level >= 15 ? 0.22 : 0);
-    const spin = level >= 12 ? 0.22 : 0;  // Spinners from Level 12!
-    const fog = level >= 14 ? 0.22 : 0;   // Fog from Level 14!
+  // Tier 3: Levels 16-20 on 5x5 grid (Chapter 1 climax: introduces Locks & Keys at L17)
+  if (level >= 16 && level <= 20) {
+    const t = (level - 16) / 4;
+    const arrows = Math.round(lerp(13, 17, t));
+    const bias = lerp(1.1, 1.45, t);
+    const lock = level >= 17 ? 0.22 : 0;
+
     return {
       chapter: 0,
       w: 5, h: 5,
       arrows,
-      ice: 0.22,
-      stones,
+      ice: 0,
+      stones: 0,
       lock,
       link: 0,
-      spin,
-      fog,
+      spin: 0,
+      fog: 0,
       bonus: 0.35,
-      slack: 0, // exact minimal taps required!
+      bomb: 0,
+      portal: 0,
+      boss: isBoss,
+      bossTitle: isBoss ? bossTitle : null,
+      slack: 0,
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 4: Levels 18-25 on a 6x6 grid. Complex multi-obstacle combinations.
-  if (level >= 18 && level <= 25) {
-    const t = (level - 18) / 7; // 0..1 across levels 18 to 25
-    const arrows = Math.round(lerp(18, 24, t)); // 18 to 24 arrows on 6x6
+  // CHAPTER 2 (Ocean, Levels 21-40):
+  // Signature Mechanic: FROZEN ICE TILES (❄️)
+  if (level >= 21 && level <= 40) {
+    const t = (level - 21) / 19;
+    const size = level <= 28 ? 5 : 6;
+    const arrows = Math.round(lerp(14, 23, t));
     const bias = lerp(1.15, 1.55, t);
+    const ice = level >= 22 ? 0.24 : 0;
+
     return {
-      chapter: ci,
-      w: 6, h: 6,
+      chapter: 1,
+      w: size, h: size,
       arrows,
-      ice: 0.25,
-      stones: 2,
-      lock: 0.22,
+      ice,
+      stones: 0,
+      lock: 0.18,
       link: 0,
-      spin: 0.22,
-      fog: 0.2,
+      spin: 0,
+      fog: 0,
       bonus: 0.35,
-      slack: 0, // exact minimal taps required!
+      bomb: 0,
+      portal: 0,
+      boss: isBoss,
+      bossTitle: isBoss ? bossTitle : null,
+      slack: 0,
       bias,
       tutorial: false,
     };
   }
 
-  // Tier 5: Levels 26+ scale through chapters with full mechanics and 6x6, 7x7, 8x8 boards
-  const t = indexInChapter(level) / (LEVELS_PER_CHAPTER - 1);
-  const size = Math.round(lerp(ch.size[0], ch.size[1], t));
+  // CHAPTER 3 (Frost, Levels 41-60):
+  // Signature Mechanic: INDESTRUCTIBLE STONES (🪨)
+  if (level >= 41 && level <= 60) {
+    const t = (level - 41) / 19;
+    const size = level <= 50 ? 6 : 7;
+    const arrows = Math.round(lerp(20, 30, t));
+    const bias = lerp(1.2, 1.6, t);
+
+    return {
+      chapter: 2,
+      w: size, h: size,
+      arrows,
+      ice: 0.22,
+      stones: level >= 42 ? (level >= 52 ? 3 : 2) : 0,
+      lock: 0.18,
+      link: 0,
+      spin: 0,
+      fog: 0,
+      bonus: 0.35,
+      bomb: 0,
+      portal: 0,
+      boss: isBoss,
+      bossTitle: isBoss ? bossTitle : null,
+      slack: 0,
+      bias,
+      tutorial: false,
+    };
+  }
+
+  // CHAPTER 4 (Canyon, Levels 61-80):
+  // Signature Mechanic: BOMB ARROWS (💣 3x3 blast)
+  if (level >= 61 && level <= 80) {
+    const t = (level - 61) / 19;
+    const arrows = Math.round(lerp(26, 36, t));
+    const bias = lerp(1.25, 1.7, t);
+    const bomb = level >= 62 ? 0.28 : 0;
+
+    return {
+      chapter: 3,
+      w: 7, h: 7,
+      arrows,
+      ice: 0.2,
+      stones: 2,
+      lock: 0.18,
+      link: 0,
+      spin: 0,
+      fog: 0,
+      bonus: 0.35,
+      bomb,
+      portal: 0,
+      boss: isBoss,
+      bossTitle: isBoss ? bossTitle : null,
+      slack: 0,
+      bias,
+      tutorial: false,
+    };
+  }
+
+  // CHAPTER 5+ (Candy & Beyond, Levels 81+):
+  // Signature Mechanic: WARP PORTALS (🌀) and Grand Master combinations
+  const idx = indexInChapter(level);
+  const t = idx / (LEVELS_PER_CHAPTER - 1);
+  const startSize = ch.size[0];
+  const endSize = ch.size[1];
+  const size = Math.round(lerp(startSize, endSize, t));
   const density = lerp(ch.density[0], ch.density[1], t);
   const ramp = Math.min(1, 0.5 + t);
+
   return {
     chapter: ci,
     w: size,
     h: size,
     arrows: Math.max(16, Math.round(size * size * density)),
-    ice: (ch.ice || 0) * ramp,
-    stones: ch.stone ? Math.round(lerp(Math.max(1, ch.stone - 2), ch.stone, t)) : 0,
-    lock: (ch.lock || 0) * ramp,
-    link: 0,
+    ice: 0.18 * ramp,
+    stones: ch.stone ? Math.round(lerp(Math.max(1, ch.stone - 2), ch.stone, t)) : 2,
+    lock: 0.18 * ramp,
+    link: (ch.link || 0) * ramp,
     spin: (ch.spin || 0) * ramp,
     fog: (ch.fog || 0) * ramp,
     bonus: 0.35,
+    bomb: 0.25,
+    portal: (level >= 82 && (idx % 2 === 1)) ? 1 : 0,
+    boss: isBoss,
+    bossTitle: isBoss ? bossTitle : null,
     slack: 0, // exact minimal taps required!
     bias: ch.bias,
     tutorial: false,
   };
 }
 
-const plain = c => c && c.kind === ARROW && !c.ice && !c.key && !c.lock && !c.bonus && !c.link && !c.spin && !c.fog;
+const plain = c => c && c.kind === ARROW && !c.ice && !c.key && !c.lock && !c.bonus && !c.link && !c.spin && !c.fog && !c.bomb && !c.bossCore;
 
 // Build one candidate by placing arrows in REVERSE solve order.
 // Each new arrow must have a clear path given the arrows already placed, so
@@ -188,6 +299,22 @@ const plain = c => c && c.kind === ARROW && !c.ice && !c.key && !c.lock && !c.bo
 function buildCandidate(p, rng) {
   const { w, h } = p;
   const grid = new Array(w * h).fill(null);
+
+  // Portals: pair of warp gates (Cyan & Magenta)
+  if (p.portal > 0 && w >= 5 && h >= 5) {
+    let pTries = 0;
+    while (pTries++ < 40) {
+      const ax = rng.int(1, w - 2), ay = rng.int(1, h - 2);
+      const bx = rng.int(0, w - 1), by = rng.int(0, h - 1);
+      const aIdx = ay * w + ax, bIdx = by * w + bx;
+      const dist = Math.abs(ax - bx) + Math.abs(ay - by);
+      if (aIdx !== bIdx && dist >= 3 && !grid[aIdx] && !grid[bIdx]) {
+        grid[aIdx] = { kind: PORTAL, partner: bIdx, portalId: 'A', color: '#5ad1ff' };
+        grid[bIdx] = { kind: PORTAL, partner: aIdx, portalId: 'B', color: '#ff8fd0' };
+        break;
+      }
+    }
+  }
 
   // Stones first: permanent obstacles.
   let placedStones = 0, tries = 0;
@@ -216,7 +343,7 @@ function buildCandidate(p, rng) {
     const weights = candidates.map(c => { const wgt = Math.pow(c.len + 1, p.bias); total += wgt; return wgt; });
     let r = rng.next() * total, pick = candidates[0];
     for (let i = 0; i < candidates.length; i++) { r -= weights[i]; if (r <= 0) { pick = candidates[i]; break; } }
-    grid[pick.y * w + pick.x] = { kind: ARROW, dir: pick.d, ice: 0, key: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0 };
+    grid[pick.y * w + pick.x] = { kind: ARROW, dir: pick.d, ice: 0, key: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, bossCore: 0 };
     order.push(pick.y * w + pick.x);
   }
 
@@ -225,6 +352,15 @@ function buildCandidate(p, rng) {
   const n = forward.length;
   const solIdx = new Map(forward.map((idx, k) => [idx, k]));
   let iceCount = 0;
+
+  // Boss core arrow: the final central arrow to clear
+  if (p.boss && n >= 4) {
+    const coreIdx = forward[n - 1];
+    const coreCell = grid[coreIdx];
+    if (coreCell) {
+      coreCell.bossCore = 1;
+    }
+  }
 
   // Ice: never on the first two arrows of the solution.
   if (p.ice > 0) {
@@ -236,8 +372,6 @@ function buildCandidate(p, rng) {
   // at the start so user has to first move the other arrows to unlock/move the key arrow!
   let keyPlaced = false;
   if (p.lock > 0 && n >= 8) {
-    // Collect all candidates in forward solution that are strictly interior (1 <= x <= w-2, 1 <= y <= h-2)
-    // and have all 4 cardinal neighbors (up, down, left, right) occupied in grid at level start!
     const fourSidedCandidates = [];
     for (let k = 1; k < n - 2; k++) {
       const idx = forward[k];
@@ -272,6 +406,24 @@ function buildCandidate(p, rng) {
         const c = grid[forward[keyK + 1]];
         if (plain(c)) c.lock = 1;
       }
+    }
+  }
+
+  // Bomb arrows (detonates 3x3 blast when cleared)
+  if (p.bomb > 0 && n >= 6) {
+    const bombCandidates = [];
+    for (let k = 1; k < n - 1; k++) {
+      const idx = forward[k];
+      const c = grid[idx];
+      if (plain(c)) bombCandidates.push(idx);
+    }
+    const maxBombs = Math.min(2, Math.max(1, Math.floor(n / 10)));
+    let bombPlaced = 0;
+    while (bombCandidates.length > 0 && bombPlaced < maxBombs) {
+      const pickIdx = rng.int(0, bombCandidates.length - 1);
+      const idx = bombCandidates.splice(pickIdx, 1)[0];
+      grid[idx].bomb = 1;
+      bombPlaced++;
     }
   }
 
@@ -347,7 +499,19 @@ function generate(p, seed, label) {
   }
   if (!best) best = fallback || buildCandidate(p, rng);
   const moves = Math.max(best.arrows, best.arrows + best.iceCount + (p.slack || 0));
-  return { ...label, chapter: p.chapter, w: best.w, h: best.h, grid: best.grid, moves, arrows: best.arrows, iceCount: best.iceCount, solution: best.solution };
+  return {
+    ...label,
+    chapter: p.chapter,
+    w: best.w,
+    h: best.h,
+    grid: best.grid,
+    moves,
+    arrows: best.arrows,
+    iceCount: best.iceCount,
+    solution: best.solution,
+    boss: !!p.boss,
+    bossTitle: p.bossTitle || null,
+  };
 }
 
 export function generateLevel(level, seed = null) {

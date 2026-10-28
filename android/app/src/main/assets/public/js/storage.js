@@ -31,6 +31,13 @@ const defaults = () => ({
   stats: { levels: 0, perfect: 0, dailies: 0, playMs: 0, maxCombo: 0 },
   theme: 'classic',
   themes: { classic: true, ocean: true },
+  unlockedPowerups: { hammer: false, swapper: false, compass: false },
+  powerups: { hammer: 0, swapper: 0, compass: 0 },
+  starVault: {},
+  activeTrail: 'default',
+  unlockedTrails: { default: true },
+  activeVfx: 'default',
+  unlockedVfx: { default: true },
   _seq: 1,                    // Monotonic save counter
   _ts: Date.now(),
 });
@@ -458,6 +465,12 @@ export const Save = {
         state = { ...d, ...decrypted };
         state.stats = { ...d.stats, ...(state.stats || {}) };
         state.themes = { classic: true, ocean: true, ...(state.themes || {}) };
+        state.powerups = { hammer: 1, swapper: 1, compass: 1, ...(state.powerups || {}) };
+        state.starVault = state.starVault || {};
+        state.unlockedTrails = { default: true, ...(state.unlockedTrails || {}) };
+        state.activeTrail = state.activeTrail || 'default';
+        state.unlockedVfx = { default: true, ...(state.unlockedVfx || {}) };
+        state.activeVfx = state.activeVfx || 'default';
         if (typeof state.coins !== 'number') state.coins = START_COINS;
         initialized = true;
         return state;
@@ -480,6 +493,12 @@ export const Save = {
         state = { ...d, ...parsedV1 };
         state.stats = { ...d.stats, ...(state.stats || {}) };
         state.themes = { classic: true, ocean: true, ...(state.themes || {}) };
+        state.powerups = { hammer: 1, swapper: 1, compass: 1, ...(state.powerups || {}) };
+        state.starVault = state.starVault || {};
+        state.unlockedTrails = { default: true, ...(state.unlockedTrails || {}) };
+        state.activeTrail = state.activeTrail || 'default';
+        state.unlockedVfx = { default: true, ...(state.unlockedVfx || {}) };
+        state.activeVfx = state.activeVfx || 'default';
         if (typeof state.coins !== 'number') state.coins = START_COINS;
         await persist();
         try { localStorage.removeItem(LEGACY_KEY); } catch (e) { /* ignore */ }
@@ -592,7 +611,7 @@ export const Save = {
     return n;
   },
 
-  // ----- login streak -----
+  // ----- login streak (7-day escalating ladder) -----
   touchLogin(todayKey) {
     const s = loadSync();
     if (s.lastLogin !== todayKey) {
@@ -603,10 +622,140 @@ export const Save = {
     }
     return !s.claimed[todayKey];
   },
-  claimLogin(todayKey, amount) {
+  loginStreakDay() {
+    const streak = loadSync().loginStreak || 1;
+    return ((streak - 1) % 7) + 1; // 1..7 loop
+  },
+  claimDailyStreak(todayKey, reward) {
     const s = loadSync();
     s.claimed[todayKey] = true;
-    s.coins += amount;
+    if (reward.coins) s.coins += reward.coins;
+    if (reward.hammer) s.powerups.hammer = (s.powerups.hammer || 0) + reward.hammer;
+    if (reward.swapper) s.powerups.swapper = (s.powerups.swapper || 0) + reward.swapper;
+    if (reward.compass) s.powerups.compass = (s.powerups.compass || 0) + reward.compass;
+    persist();
+  },
+
+  // ----- power-ups (Hammer, Swapper, Compass) -----
+  powerups() {
+    const s = loadSync();
+    return {
+      hammer: s.powerups?.hammer ?? 1,
+      swapper: s.powerups?.swapper ?? 1,
+      compass: s.powerups?.compass ?? 1,
+    };
+  },
+  addPowerup(type, n = 1) {
+    const s = loadSync();
+    s.powerups = s.powerups || { hammer: 0, swapper: 0, compass: 0 };
+    s.powerups[type] = (s.powerups[type] || 0) + n;
+    persist();
+  },
+  usePowerup(type) {
+    const s = loadSync();
+    s.powerups = s.powerups || { hammer: 0, swapper: 0, compass: 0 };
+    if ((s.powerups[type] || 0) <= 0) return false;
+    s.powerups[type]--;
+    persist();
+    return true;
+  },
+  buyPowerup(type, price, count = 1) {
+    const s = loadSync();
+    if (s.coins < price) return false;
+    s.coins -= price;
+    s.powerups = s.powerups || { hammer: 0, swapper: 0, compass: 0 };
+    s.powerups[type] = (s.powerups[type] || 0) + count;
+    persist();
+    return true;
+  },
+
+  // ----- custom arrow trails & impact VFX -----
+  trailState() {
+    const s = loadSync();
+    return {
+      active: s.activeTrail || 'default',
+      unlocked: s.unlockedTrails || { default: true },
+    };
+  },
+  setTrail(id) {
+    const s = loadSync();
+    s.activeTrail = id;
+    persist();
+  },
+  buyTrail(id, price) {
+    const s = loadSync();
+    s.unlockedTrails = s.unlockedTrails || { default: true };
+    if (s.unlockedTrails[id]) return true;
+    if (s.coins < price) return false;
+    s.coins -= price;
+    s.unlockedTrails[id] = true;
+    s.activeTrail = id;
+    persist();
+    return true;
+  },
+
+  vfxState() {
+    const s = loadSync();
+    return {
+      active: s.activeVfx || 'default',
+      unlocked: s.unlockedVfx || { default: true },
+    };
+  },
+  setVfx(id) {
+    const s = loadSync();
+    s.activeVfx = id;
+    persist();
+  },
+  buyVfx(id, price) {
+    const s = loadSync();
+    s.unlockedVfx = s.unlockedVfx || { default: true };
+    if (s.unlockedVfx[id]) return true;
+    if (s.coins < price) return false;
+    s.coins -= price;
+    s.unlockedVfx[id] = true;
+    s.activeVfx = id;
+    persist();
+    return true;
+  },
+
+  isPowerupUnlocked(type) {
+    const s = loadSync();
+    if (!s.unlockedPowerups) {
+      s.unlockedPowerups = {
+        hammer: !!s.starVault?.[15],
+        swapper: !!s.starVault?.[35],
+        compass: !!s.starVault?.[60],
+      };
+    }
+    return !!s.unlockedPowerups[type];
+  },
+  unlockPowerup(type) {
+    const s = loadSync();
+    s.unlockedPowerups = s.unlockedPowerups || {};
+    s.unlockedPowerups[type] = true;
+    persist();
+  },
+
+  // ----- star vault milestones -----
+  vaultClaimed(milestone) {
+    return !!loadSync().starVault?.[milestone];
+  },
+  claimVault(milestone, reward) {
+    const s = loadSync();
+    s.starVault = s.starVault || {};
+    s.starVault[milestone] = true;
+    s.unlockedPowerups = s.unlockedPowerups || {};
+    if (reward.unlockPowerup) {
+      s.unlockedPowerups[reward.unlockPowerup] = true;
+    }
+    if (reward.coins) s.coins += reward.coins;
+    if (reward.hammer) s.powerups.hammer = (s.powerups.hammer || 0) + reward.hammer;
+    if (reward.swapper) s.powerups.swapper = (s.powerups.swapper || 0) + reward.swapper;
+    if (reward.compass) s.powerups.compass = (s.powerups.compass || 0) + reward.compass;
+    if (reward.trail) {
+      s.unlockedTrails = s.unlockedTrails || { default: true };
+      s.unlockedTrails[reward.trail] = true;
+    }
     persist();
   },
 };

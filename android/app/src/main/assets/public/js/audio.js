@@ -66,6 +66,20 @@ export const Sound = {
   spin() { tone({ freq: 300, to: 700, type: 'sawtooth', dur: 0.14, gain: 0.08 }); noise(0.1, 0.04, 800); },
   reveal() { tone({ freq: 1200, to: 1800, type: 'sine', dur: 0.14, gain: 0.1 }); },
   ice() { noise(0.12, 0.14); tone({ freq: 1800, to: 900, type: 'sine', dur: 0.1, gain: 0.12 }); },
+  portal() {
+    tone({ freq: 440, to: 880, type: 'sine', dur: 0.16, gain: 0.18 });
+    tone({ freq: 880, to: 1760, type: 'triangle', dur: 0.18, gain: 0.15, delay: 0.08 });
+  },
+  boom() {
+    tone({ freq: 170, to: 32, type: 'sawtooth', dur: 0.38, gain: 0.35 });
+    tone({ freq: 85, to: 24, type: 'sine', dur: 0.48, gain: 0.42 });
+    noise(0.32, 0.28, 380);
+  },
+  rockBreak() {
+    noise(0.24, 0.26, 600);
+    tone({ freq: 260, to: 80, type: 'square', dur: 0.18, gain: 0.2, delay: 0.02 });
+    noise(0.16, 0.18, 1200, 0.05);
+  },
   milestone() { [784, 988, 1175, 1568].forEach((f, i) => tone({ freq: f, type: 'square', dur: 0.1, gain: 0.08, delay: i * 0.05 })); },
   win() {
     [523, 659, 784, 1047, 1319].forEach((f, i) => {
