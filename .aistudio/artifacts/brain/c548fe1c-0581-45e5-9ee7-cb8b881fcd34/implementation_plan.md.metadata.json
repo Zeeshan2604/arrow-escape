@@ -1,6 +1,6 @@
 {
-  "summary":  "Implementation plan for horizontal flame orientation fix, screen-wide wave surge chapter transition, boss level replay reward policy (halved coins, zero power-ups), and contextual settings modal visibility on the level select screen.",
-  "updatedAt":  "2026-10-28T14:37:01.685790800Z",
+  "summary":  "Comprehensive implementation plan for chapter-specific elemental transition animations, flame trail distance fix, theme-colored selection borders, level 4 frozen arrow tutorial alignment, level 8 bonus tap tutorial, boss level difficulty scaling & grid upscaling, key arrow multi-tier obstruction, rich chapter backgrounds and foregrounds, bomb audio chain reactions, and AdMob production SDK integration.",
+  "updatedAt":  "2026-10-29T18:30:09.194519038Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

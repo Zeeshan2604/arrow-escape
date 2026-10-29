@@ -159,6 +159,7 @@
         <div id="level-grid" class="level-grid scroll"></div>
         <i class="scroll-hint"></i>
       </div>
+      <div class="chapter-foreground" id="chapter-foreground-levels" aria-hidden="true"></div>
     </section>
 
     <!-- GAME -->
@@ -213,16 +214,17 @@
           <span class="pu-label">Rotate</span>
           <span id="pu-count-swapper" class="pu-badge">0</span>
         </button>
-        <button id="pu-compass" class="pu-btn" title="Compass: Reveal next 3 moves">
-          <span class="pu-icon">🧭</span>
-          <span class="pu-label">Compass</span>
-          <span id="pu-count-compass" class="pu-badge">0</span>
+        <button id="pu-ghost" class="pu-btn" title="Ghost: Phase any arrow through obstacles">
+          <span class="pu-icon">👻</span>
+          <span class="pu-label">Ghost</span>
+          <span id="pu-count-ghost" class="pu-badge">0</span>
         </button>
       </div>
       <div class="game-actions">
         <button id="btn-restart" class="btn btn-ghost"><svg class="ic"><use href="#i-restart"/></svg> Restart</button>
         <button id="btn-hint" class="btn btn-accent"><svg class="ic"><use href="#i-bulb"/></svg> Hint <span id="hint-count" class="count">3</span></button>
       </div>
+      <div class="chapter-foreground" id="chapter-foreground-game" aria-hidden="true"></div>
 
       <div id="overlay" class="overlay hidden">
         <div class="card">
@@ -314,22 +316,41 @@
       </div>
     </div>
 
-    <!-- FULL-WIDTH SCENIC CURTAIN SWEEP CHAPTER TRANSITION -->
-    <div id="chapter-curtain-transition" class="chapter-curtain-transition hidden" aria-hidden="true">
-      <div class="curtain-panel curtain-left">
-        <div class="curtain-scenic-overlay"></div>
-        <div class="curtain-trim"></div>
+    <!-- MULTI-THEME CHAPTER ELEMENTAL TRANSITION -->
+    <div id="chapter-wave-transition" class="chapter-wave-transition hidden" aria-hidden="true">
+      <div class="wave-backdrop"></div>
+      <div class="wave-surge-container">
+        <div class="wave-layer wave-layer-3">
+          <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="wave-svg">
+            <path id="wave-svg-p3" d="M0,150 C180,210 360,90 540,160 C720,230 950,110 1200,170 L1200,360 L0,360 Z" fill="#0c2340"/>
+          </svg>
+          <div class="wave-body wave-body-3"></div>
+        </div>
+        <div class="wave-layer wave-layer-2">
+          <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="wave-svg">
+            <path id="wave-svg-p2" d="M0,180 C220,110 440,230 660,150 C880,80 1060,200 1200,130 L1200,360 L0,360 Z" fill="#0284c7"/>
+          </svg>
+          <div class="wave-body wave-body-2"></div>
+        </div>
+        <div class="wave-layer wave-layer-1">
+          <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="wave-svg">
+            <path id="wave-svg-p1" d="M0,200 C160,250 360,170 560,220 C760,270 960,180 1200,210 L1200,360 L0,360 Z" fill="#38bdf8"/>
+          </svg>
+          <div class="wave-body wave-body-1"></div>
+        </div>
       </div>
-      <div class="curtain-panel curtain-right">
-        <div class="curtain-scenic-overlay"></div>
-        <div class="curtain-trim"></div>
+      <div class="wave-bubbles" id="transition-particles">
+        <span class="wb wb-1"></span><span class="wb wb-2"></span><span class="wb wb-3"></span>
+        <span class="wb wb-4"></span><span class="wb wb-5"></span><span class="wb wb-6"></span>
       </div>
-      <div class="curtain-stage" id="curtain-stage">
-        <div class="curtain-badge" id="curtain-badge">CHAPTER COMPLETED!</div>
-        <div class="curtain-icon-wrap" id="curtain-icon">🌊</div>
-        <h2 class="curtain-title" id="curtain-title">Entering Chapter 2</h2>
-        <p class="curtain-sub" id="curtain-sub">Ocean · New mechanics unlocked</p>
-        <div class="curtain-rays"></div>
+      <div class="chapter-wave-card" id="chapter-wave-card">
+        <div class="wave-card-badge" id="wave-card-badge">CHAPTER COMPLETED!</div>
+        <div class="wave-card-icon-wrap">
+          <div class="wave-card-icon" id="wave-card-icon">🌊</div>
+          <div class="wave-card-halo"></div>
+        </div>
+        <h2 class="wave-card-title" id="wave-card-title">Chapter 2: Ocean</h2>
+        <p class="wave-card-sub" id="wave-card-sub">Currents · New mechanics unlocked</p>
       </div>
     </div>
 
@@ -347,7 +368,7 @@
           <button class="setting" id="set-music"><svg class="ic set-icon"><use href="#i-music"/></svg><span>Music</span><i class="switch"></i></button>
           <button class="setting" id="set-haptics"><svg class="ic set-icon"><use href="#i-vibrate"/></svg><span>Vibration</span><i class="switch"></i></button>
         </div>
-        <button class="btn btn-ghost" data-themes><svg class="ic"><use href="#i-shop"/></svg> Shop (Themes & Trails)</button>
+        <button class="btn btn-ghost" id="set-shop" data-themes><svg class="ic"><use href="#i-shop"/></svg> Shop (Themes & Trails)</button>
         <button id="set-ads" class="btn btn-ghost"><svg class="ic"><use href="#i-ad"/></svg> Ad Diagnostics & Testing</button>
         <button id="set-reset" class="btn btn-ghost danger">Reset progress</button>
         <button id="set-close" class="btn btn-primary">Done</button>
@@ -455,7 +476,7 @@
           <div class="boss-reward-pill"><svg class="ic"><use href="#i-coin"/></svg> +100 Coins</div>
           <div class="boss-reward-pill">🔨 +1 Hammer</div>
           <div class="boss-reward-pill">🔄 +1 Rotate</div>
-          <div class="boss-reward-pill">🧭 +1 Compass</div>
+          <div class="boss-reward-pill">👻 +1 Ghost</div>
         </div>
         <button id="boss-vic-claim" class="btn btn-primary btn-big">Claim Trophy & Continue</button>
       </div>
@@ -489,13 +510,13 @@
       </div>
     </div>
 
-    <!-- SHOP: THEMES & CUSTOM TRAILS/VFX -->
+    <!-- SHOP: THEMES & CUSTOM TRAILS -->
     <div id="themes" class="overlay hidden">
       <div class="card tall themes-card">
         <div class="card-head">
           <div class="shop-tab-group">
             <button id="tab-themes-btn" class="shop-tab-btn active">Themes</button>
-            <button id="tab-trails-btn" class="shop-tab-btn">Arrow Trails & VFX</button>
+            <button id="tab-trails-btn" class="shop-tab-btn">Arrow Trails</button>
           </div>
           <div class="badge gold small"><svg class="ic"><use href="#i-coin"/></svg><span id="themes-coins">0</span></div>
           <button class="btn btn-ghost icon-btn small" id="themes-close" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
@@ -508,13 +529,11 @@
           </div>
         </div>
         <div id="shop-trails-pane" class="shop-pane hidden">
-          <p class="themes-sub">Customize your arrow flight trails and bursting impact effects.</p>
+          <p class="themes-sub">Customize your arrow flight trails.</p>
           <div class="scroll-wrap" id="trails-wrap">
             <div class="scroll trails-scroll-content">
               <div class="cosmetics-section-title">Arrow Flight Trails</div>
               <div id="trails-grid" class="cosmetic-grid"></div>
-              <div class="cosmetics-section-title" style="margin-top:16px;">Arrow Impact VFX</div>
-              <div id="vfx-grid" class="cosmetic-grid"></div>
             </div>
             <i class="scroll-hint"></i>
           </div>

@@ -298,6 +298,12 @@ export class Board {
   useHammer(idx) {
     const c = this.grid[idx];
     if (!c) return false;
+    if (c.key) {
+      this.effects.push({ type: 'wiggle', idx, t: 0 });
+      this.shake = 0.15;
+      Sound.locked?.();
+      return false;
+    }
     const { w } = this.level;
     const x = idx % w, y = Math.floor(idx / w);
     this.shake = 0.35;
@@ -351,6 +357,64 @@ export class Board {
     return true;
   }
 
+  useGhost(idx) {
+    const c = this.grid[idx];
+    if (!c || c.kind !== ARROW) return false;
+    const { w } = this.level;
+    const x = idx % w, y = Math.floor(idx / w);
+
+    this.shake = 0.2;
+    this.burst(x, y, '#c3b5ff', 22, 1.5);
+    this.burst(x, y, '#ffffff', 14, 1.2);
+    this.shockwaves.push({
+      x: this.pad + (x + 0.5) * this.cell,
+      y: this.pad + (y + 0.5) * this.cell - this.depth / 2,
+      r0: 4,
+      rMax: this.cell * 1.5,
+      t: 0,
+      dur: 0.35,
+      color: '#c3b5ff',
+      glowColor: 'rgba(195,181,255,0.9)',
+    });
+
+    c.ice = 0;
+    c.lock = 0;
+    c.fog = 0;
+
+    const bonusTaps = c.bonus || (c.link ? (c.link > 2 ? 1 : c.link) : 0);
+    const isBomb = !!c.bomb;
+    const isBossCore = !!c.bossCore;
+
+    this.spawnFlyingArrow(x, y, c);
+    this.grid[idx] = null;
+    this.impactBurst(x, y, { key: !!c.key, bonus: bonusTaps > 0, bomb: isBomb, bossCore: isBossCore });
+
+    if (isBomb) this.detonateBomb(idx);
+    if (c.key) this.unlockAll();
+    this.revealAround(idx);
+    this.updateLast();
+
+    const mode = this.powerupMode;
+    this.powerupMode = null;
+    this.events.onPowerupUsed?.(mode || 'ghost', idx);
+    this.events.onTap({
+      type: 'fly',
+      idx,
+      x,
+      y,
+      remaining: this.remaining(),
+      free: false,
+      key: !!c.key,
+      bonusTaps,
+      bomb: isBomb,
+      bossCore: isBossCore,
+      warped: false,
+    });
+    this.wake();
+    try { this.draw(0); } catch (e) { /* ignore */ }
+    return true;
+  }
+
   showCompass() {
     const free = this.freeArrows();
     if (!free.length) return false;
@@ -380,8 +444,9 @@ export class Board {
     this.burst(cx, cy, '#ff4400', 25, 1.8);
     this.burst(cx, cy, '#ffd166', 15, 1.4);
 
-    // Demolish stones, shatter ice, unlock locks in 3x3 blast
+    // Demolish stones, shatter ice, unlock locks, and destroy adjacent regular arrows in 3x3 blast
     let stoneDestroyed = false;
+    let arrowsDestroyed = 0;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dy === 0) continue;
@@ -396,22 +461,33 @@ export class Board {
             this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
             stoneDestroyed = true;
           } else if (cell.kind === ARROW) {
-            if (cell.ice) {
-              cell.ice = 0;
-              this.burst(nx, ny, '#cfeeff', 14);
+            if (cell.key || cell.bossCore) {
+              if (cell.ice) {
+                cell.ice = 0;
+                this.burst(nx, ny, '#cfeeff', 14);
+                this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
+              }
+              if (cell.lock) {
+                cell.lock = 0;
+                this.burst(nx, ny, '#ffd166', 10);
+                this.effects.push({ type: 'unlock', idx: nIdx, t: 0 });
+              }
+            } else {
+              this.grid[nIdx] = null;
+              this.burst(nx, ny, '#ff7700', 16, 1.3);
+              this.burst(nx, ny, '#ffd166', 10, 1.0);
               this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
-            }
-            if (cell.lock) {
-              cell.lock = 0;
-              this.burst(nx, ny, '#ffd166', 10);
-              this.effects.push({ type: 'unlock', idx: nIdx, t: 0 });
+              arrowsDestroyed++;
             }
           }
         }
       }
     }
+    if (arrowsDestroyed > 0) {
+      setTimeout(() => Sound.shatter?.(), 60);
+    }
     if (stoneDestroyed) {
-      setTimeout(() => Sound.rockBreak?.(), 70);
+      setTimeout(() => Sound.rockBreak?.(), 80);
     }
   }
 
@@ -422,11 +498,21 @@ export class Board {
     if (idx < 0) return;
 
     if (this.powerupMode === 'hammer') {
-      this.useHammer(idx);
+      const ok = this.useHammer(idx);
+      if (!ok) {
+        const c = this.grid[idx];
+        if (c && c.key) {
+          this.events.onTap?.({ type: 'hammerKey', idx });
+        }
+      }
       return;
     }
     if (this.powerupMode === 'swapper') {
       this.useSwapper(idx);
+      return;
+    }
+    if (this.powerupMode === 'ghost') {
+      this.useGhost(idx);
       return;
     }
 
@@ -723,7 +809,7 @@ export class Board {
       });
 
       const el2 = document.createElement('div');
-      el2.className = `flying-arrow fly-dir-${cellData.dir} ${trailClass}`.trim();
+      el2.className = `warping-arrow-emerge chev-dir-${cellData.dir} ${trailClass}`.trim();
       el2.style.left = `${pbx - g.s / 2}px`;
       el2.style.top = `${pby - g.s / 2}px`;
       el2.style.setProperty('--tile-top1', top1);
@@ -746,9 +832,21 @@ export class Board {
         ${badges}
       `;
 
-      el2.addEventListener('animationend', () => el2.remove());
-      setTimeout(() => { if (el2.parentNode) el2.remove(); }, 650);
       this.flightLayer.appendChild(el2);
+
+      const travelDist = Math.max(window.innerWidth, window.innerHeight, 900);
+      const targetX = DX[cellData.dir] * travelDist;
+      const targetY = DY[cellData.dir] * travelDist;
+
+      const anim2 = el2.animate([
+        { transform: 'translate3d(0, 0, 0) scale(0.08) rotate(-180deg)', opacity: 0.1 },
+        { transform: `translate3d(${DX[cellData.dir] * 28}px, ${DY[cellData.dir] * 28}px, 0) scale(1) rotate(0deg)`, opacity: 1, offset: 0.16 },
+        { transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(1) rotate(0deg)`, opacity: 0.95, offset: 0.94 },
+        { transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(1) rotate(0deg)`, opacity: 0, offset: 1.0 }
+      ], { duration: 440, easing: 'cubic-bezier(0.18, 0.8, 0.25, 1)', fill: 'forwards' });
+
+      anim2.onfinish = () => el2.remove();
+      setTimeout(() => { if (el2.parentNode) el2.remove(); }, 600);
     };
   }
 
@@ -1353,7 +1451,7 @@ export class Board {
     // ----- power-up targeting reticle border -----
     if (this.powerupMode) {
       roundRect(ctx, 0, 0, this.cssW, surfH, 24);
-      ctx.strokeStyle = this.powerupMode === 'hammer' ? 'rgba(255, 180, 0, 0.85)' : 'rgba(90, 209, 255, 0.85)';
+      ctx.strokeStyle = this.powerupMode === 'hammer' ? 'rgba(255, 180, 0, 0.85)' : (this.powerupMode === 'ghost' ? 'rgba(195, 181, 255, 0.9)' : 'rgba(90, 209, 255, 0.85)');
       ctx.lineWidth = 4;
       ctx.setLineDash([12, 8]);
       ctx.stroke();

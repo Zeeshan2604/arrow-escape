@@ -107,12 +107,35 @@ export function paramsFor(level) {
         chapter: 0,
         w: 3, h: 3,
         arrows: 5,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
+        ice: 1, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
         slack: 1,
         bias: 0.7,
-        tutorial: false,
+        tutorial: true,
       };
     }
+  }
+
+  // Boss Level 10: Upscale grid to 5x5, dense interlocking cluster
+  if (level === 10) {
+    return {
+      chapter: 0,
+      w: 5, h: 5,
+      arrows: 16,
+      ice: 0,
+      stones: 0,
+      lock: 0,
+      link: 0,
+      spin: 0,
+      fog: 0,
+      bonus: 0.35,
+      bomb: 0,
+      portal: 0,
+      boss: true,
+      bossTitle: bossTitle,
+      slack: 0,
+      bias: 1.65,
+      tutorial: false,
+    };
   }
 
   // Tier 2: Levels 5-15 on 4x4 grid (Minimal moves slack: 0)
@@ -120,7 +143,7 @@ export function paramsFor(level) {
     const t = (level - 5) / 10;
     const arrows = Math.round(lerp(7, 12, t));
     const bias = lerp(0.85, 1.35, t);
-    const bonus = level >= 8 ? 0.35 : 0;
+    const bonus = level === 8 ? 1.0 : (level >= 8 ? 0.35 : 0);
 
     return {
       chapter: 0,
@@ -139,12 +162,33 @@ export function paramsFor(level) {
       bossTitle: isBoss ? bossTitle : null,
       slack: 0,
       bias,
-      tutorial: false,
+      tutorial: level === 8,
     };
   }
 
-  // Tier 3: Levels 16-20 on 5x5 grid (Chapter 1 climax: introduces Locks & Keys at L17)
+  // Tier 3: Levels 16-20 on 5x5 grid (Level 20 Boss upscale to 6x6)
   if (level >= 16 && level <= 20) {
+    if (level === 20) {
+      return {
+        chapter: 0,
+        w: 6, h: 6,
+        arrows: 22,
+        ice: 0,
+        stones: 0,
+        lock: 0.26,
+        link: 0,
+        spin: 0,
+        fog: 0,
+        bonus: 0.35,
+        bomb: 0,
+        portal: 0,
+        boss: true,
+        bossTitle: bossTitle,
+        slack: 0,
+        bias: 1.7,
+        tutorial: false,
+      };
+    }
     const t = (level - 16) / 4;
     const arrows = Math.round(lerp(13, 17, t));
     const bias = lerp(1.1, 1.45, t);
@@ -163,8 +207,8 @@ export function paramsFor(level) {
       bonus: 0.35,
       bomb: 0,
       portal: 0,
-      boss: isBoss,
-      bossTitle: isBoss ? bossTitle : null,
+      boss: false,
+      bossTitle: null,
       slack: 0,
       bias,
       tutorial: false,
@@ -172,8 +216,50 @@ export function paramsFor(level) {
   }
 
   // CHAPTER 2 (Ocean, Levels 21-40):
-  // Signature Mechanic: FROZEN ICE TILES (❄️)
+  // Signature Mechanic: FROZEN ICE TILES (❄️), Level 30 & 40 Bosses upscale
   if (level >= 21 && level <= 40) {
+    if (level === 30) {
+      return {
+        chapter: 1,
+        w: 6, h: 6,
+        arrows: 26,
+        ice: 0.28,
+        stones: 0,
+        lock: 0.22,
+        link: 0,
+        spin: 0.20,
+        fog: 0,
+        bonus: 0.35,
+        bomb: 0,
+        portal: 0,
+        boss: true,
+        bossTitle: bossTitle,
+        slack: 0,
+        bias: 1.72,
+        tutorial: false,
+      };
+    }
+    if (level === 40) {
+      return {
+        chapter: 1,
+        w: 7, h: 7,
+        arrows: 32,
+        ice: 0.28,
+        stones: 0,
+        lock: 0.24,
+        link: 0,
+        spin: 0.20,
+        fog: 0,
+        bonus: 0.35,
+        bomb: 0,
+        portal: 0,
+        boss: true,
+        bossTitle: bossTitle,
+        slack: 0,
+        bias: 1.78,
+        tutorial: false,
+      };
+    }
     const t = (level - 21) / 19;
     const size = level <= 28 ? 5 : 6;
     const arrows = Math.round(lerp(14, 23, t));
@@ -188,13 +274,13 @@ export function paramsFor(level) {
       stones: 0,
       lock: 0.18,
       link: 0,
-      spin: 0,
+      spin: 0.20,
       fog: 0,
       bonus: 0.35,
       bomb: 0,
       portal: 0,
-      boss: isBoss,
-      bossTitle: isBoss ? bossTitle : null,
+      boss: false,
+      bossTitle: null,
       slack: 0,
       bias,
       tutorial: false,
@@ -217,7 +303,7 @@ export function paramsFor(level) {
       stones: level >= 42 ? (level >= 52 ? 3 : 2) : 0,
       lock: 0.18,
       link: 0,
-      spin: 0,
+      spin: 0.20,
       fog: 0,
       bonus: 0.35,
       bomb: 0,
@@ -246,7 +332,7 @@ export function paramsFor(level) {
       stones: 2,
       lock: 0.18,
       link: 0,
-      spin: 0,
+      spin: 0.20,
       fog: 0,
       bonus: 0.35,
       bomb,
@@ -325,6 +411,7 @@ function buildCandidate(p, rng) {
   }
 
   const order = []; // reverse order of placement -> forward solution
+  const dirCounts = [0, 0, 0, 0];
   for (let n = 0; n < p.arrows; n++) {
     const candidates = [];
     for (let y = 0; y < h; y++) {
@@ -337,13 +424,18 @@ function buildCandidate(p, rng) {
       }
     }
     if (!candidates.length) break;
-    // Weighted pick: longer paths are more likely to get blocked by later
-    // placements, which makes the final board more interlocked.
+    // Weighted pick: longer paths make final board interlocked, while balancing direction variety across Up, Right, Down, Left
     let total = 0;
-    const weights = candidates.map(c => { const wgt = Math.pow(c.len + 1, p.bias); total += wgt; return wgt; });
+    const weights = candidates.map(c => {
+      const dirFactor = 1 / (1 + dirCounts[c.d] * 1.5);
+      const wgt = Math.pow(c.len + 1, p.bias) * dirFactor;
+      total += wgt;
+      return wgt;
+    });
     let r = rng.next() * total, pick = candidates[0];
     for (let i = 0; i < candidates.length; i++) { r -= weights[i]; if (r <= 0) { pick = candidates[i]; break; } }
     grid[pick.y * w + pick.x] = { kind: ARROW, dir: pick.d, ice: 0, key: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, bossCore: 0 };
+    dirCounts[pick.d]++;
     order.push(pick.y * w + pick.x);
   }
 
@@ -364,16 +456,22 @@ function buildCandidate(p, rng) {
 
   // Ice: never on the first two arrows of the solution.
   if (p.ice > 0) {
-    for (let k = 2; k < n; k++) if (rng.chance(p.ice)) { grid[forward[k]].ice = 1; iceCount++; }
-    if (iceCount === 0 && n > 2) { grid[forward[n - 1]].ice = 1; iceCount++; }
+    if (p.tutorial && n >= 3) {
+      grid[forward[Math.min(2, n - 1)]].ice = 1;
+      iceCount++;
+    } else {
+      for (let k = 2; k < n; k++) if (rng.chance(p.ice)) { grid[forward[k]].ice = 1; iceCount++; }
+      if (iceCount === 0 && n > 2) { grid[forward[n - 1]].ice = 1; iceCount++; }
+    }
   }
 
-  // Key & locks: the key arrow MUST be blocked/surrounded from all four sides (N, S, E, W)
-  // at the start so user has to first move the other arrows to unlock/move the key arrow!
+  // Key & locks: the key arrow MUST be deep in the puzzle (k >= 38% of n) and surrounded/blocked
+  // so player must solve many interlocking arrows before reaching the key arrow!
   let keyPlaced = false;
   if (p.lock > 0 && n >= 8) {
+    const minK = Math.max(3, Math.floor(n * 0.38));
     const fourSidedCandidates = [];
-    for (let k = 1; k < n - 2; k++) {
+    for (let k = minK; k < n - 2; k++) {
       const idx = forward[k];
       const x = idx % w, y = Math.floor(idx / w);
       if (x >= 1 && x <= w - 2 && y >= 1 && y <= h - 2) {
@@ -382,8 +480,20 @@ function buildCandidate(p, rng) {
         const left = y * w + (x - 1);
         const right = y * w + (x + 1);
         if (grid[up] && grid[down] && grid[left] && grid[right]) {
-          fourSidedCandidates.push({ k, idx });
+          const r = tracePath(grid, w, h, x, y, grid[idx].dir);
+          if (!r.clear) {
+            fourSidedCandidates.push({ k, idx });
+          }
         }
+      }
+    }
+
+    if (fourSidedCandidates.length === 0) {
+      for (let k = Math.max(2, Math.floor(n * 0.25)); k < n - 2; k++) {
+        const idx = forward[k];
+        const x = idx % w, y = Math.floor(idx / w);
+        const r = tracePath(grid, w, h, x, y, grid[idx].dir);
+        if (!r.clear) fourSidedCandidates.push({ k, idx });
       }
     }
 
@@ -429,7 +539,7 @@ function buildCandidate(p, rng) {
 
   // Bonus tap numbered arrows (badge 1 gives +1 tap, badge 2 gives +2 taps).
   // These arrows MUST be blocked by other arrows at level start so the user has to clear blockers first!
-  if ((p.bonus > 0 || p.link > 0) && n >= 6) {
+  if ((p.bonus > 0 || p.link > 0) && n >= 5) {
     const blockedCandidates = [];
     for (let k = 1; k < n; k++) {
       const idx = forward[k];
@@ -440,6 +550,11 @@ function buildCandidate(p, rng) {
         if (!r.clear) {
           blockedCandidates.push(idx);
         }
+      }
+    }
+    if (blockedCandidates.length === 0 && p.tutorial) {
+      for (let k = 1; k < n; k++) {
+        if (plain(grid[forward[k]])) blockedCandidates.push(forward[k]);
       }
     }
 
@@ -498,7 +613,11 @@ function generate(p, seed, label) {
     if (p.tutorial ? c.free > best.free : c.free < best.free) best = c;
   }
   if (!best) best = fallback || buildCandidate(p, rng);
-  const moves = Math.max(best.arrows, best.arrows + best.iceCount + (p.slack || 0));
+  const totalBonus = best.grid.reduce((sum, c) => sum + (c && c.bonus ? c.bonus : 0), 0);
+  const baseTaps = best.arrows + best.iceCount;
+  const moves = p.tutorial
+    ? Math.max(best.arrows, baseTaps + (p.slack || 0))
+    : Math.max(best.arrows, baseTaps + (p.slack || 0) - totalBonus);
   return {
     ...label,
     chapter: p.chapter,

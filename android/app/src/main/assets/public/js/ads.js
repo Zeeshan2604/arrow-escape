@@ -58,9 +58,9 @@ export function saveRegisteredTestDevices(devices) {
 
 export function getAdMode() {
   try {
-    return localStorage.getItem(STORAGE_AD_MODE_KEY) || 'auto';
+    return localStorage.getItem(STORAGE_AD_MODE_KEY) || 'live';
   } catch (e) {
-    return 'auto';
+    return 'live';
   }
 }
 
@@ -88,16 +88,14 @@ export function isTestModeActive() {
   const mode = getAdMode();
   if (mode === 'test') return true;
   if (mode === 'live') return false;
-  // 'auto' mode: active if running in emulator or if any test devices are registered
-  return isEmulator() || getRegisteredTestDevices().length > 0;
+  return false;
 }
 
 export function getActiveAdConfig() {
   const mode = getAdMode();
-  if (mode === 'live') return LIVE_AD_CONFIG;
   if (mode === 'test') return SAMPLE_TEST_AD_CONFIG;
-  // 'auto': test IDs if in emulator or has registered test device, otherwise sample test IDs during testing
-  return isTestModeActive() ? SAMPLE_TEST_AD_CONFIG : LIVE_AD_CONFIG;
+  // User requested direct production IDs without test fallback
+  return LIVE_AD_CONFIG;
 }
 
 export const AD_CONFIG = {

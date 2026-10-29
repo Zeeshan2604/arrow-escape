@@ -1,103 +1,129 @@
-# ArrowEscape: Wave Transition, Horizontal Flame VFX, Boss Replay Balance & Contextual Settings
+# Implementation Plan: Gameplay & Visual Polish, Boss Overhaul, Chapter Themes & AdMob Integration
 
-A comprehensive refinement plan to correct the horizontal flame trail rotation, introduce a screen-covering layered ocean wave transition when chapters advance, balance repeated boss victories with a replay reward policy (50 coins and zero power-ups), and contextually hide Shop and Reset buttons when opening Settings from the Level Select screen.
-
-### User Review & Critical Decisions
-
-> [!IMPORTANT]
-> The following user preferences were confirmed during clarification and will be implemented directly:
-
-- **Confirmed Decision 1 (Wave Transition)**: When advancing to a new chapter, layered ocean waves will surge upward from the bottom to submerge the full screen, present the chapter title and milestone info at peak crest, and wash down smoothly to unveil the new level.
-- **Confirmed Decision 2 (Boss Replay Rewards)**: Replaying an already-cleared boss level awards a balanced 50 coins (halved) with zero power-ups, preventing infinite power-up farming while keeping replays rewarding.
-- **Confirmed Decision 3 (Horizontal Flame Orientation)**: Fix CSS keyframe animation so horizontal flame tongues stream backwards horizontally (`rotate(90deg)` / `rotate(-90deg)`) rather than snapping vertical due to scale overwrites.
-- **Confirmed Decision 4 (Contextual Settings Modal)**: When Settings is opened from Level Select (`#screen-levels`), the Shop and Reset Progress buttons are hidden to prevent navigation distractions.
-
----
-
-### 1. Overview & Core Concept
-
-- **What It Does**:
-  1. Fixes the flame meteor arrow flight trail so horizontal arrows produce true horizontal flame plumes instead of vertical fire tongues.
-  2. Implements a fluid screen-filling ocean wave surge transition between chapters, replacing the static center line with undulating water waves that engulf the viewport, display the chapter milestone banner, and recede.
-  3. Updates the boss reward system to track whether a boss stage was previously beaten (`Save.starsFor(game.level) > 0`). First-time victory grants 100 coins and all 3 power-ups; replays award 50 coins with power-up rewards hidden/omitted.
-  4. Contextualizes the Settings modal: when opened from the Level Select screen, the "Shop (Themes & Trails)" and "Reset progress" buttons are hidden.
-
-- **Target Audience**: Players progressing through the campaign and replaying challenging boss levels.
-- **Key Value**: Polished visual immersion, balanced economy progression, and clean contextual navigation.
+## Overview
+This plan addresses all items from the user request and clarifying answers:
+1. **Chapter-Specific Change Animations**: Create custom full-screen elemental sweeps matching each chapter's motif (Ocean waves, Frost blizzard/ice shards, Canyon sandstone storm, Candy confection surge, Jungle vine/canopy sweep, Volcano magma wave, Night twilight aurora, Neon laser grid, Galaxy warp starfield, Meadow flower sweep).
+2. **Flame Tongue Distance Bug**: Fix distance and margin between downward-flying arrows (`fly-dir-2`, `chev-dir-2`) and flame tongues so they stream behind rather than overlapping the tile.
+3. **Theme Selection Border Colors**: Match active theme card outlines to each theme's accent color (Pink for Candy, Light Green for Classic, Teal for Neon, Golden for Golden Luxe, Orange for Halloween, Aqua for Deep Ocean).
+4. **Level 4 Frozen Arrow & Tutorial Sync**: Ensure Level 4 generates a guaranteed frozen arrow so the coach tutorial ("Frozen arrow! Tap once to crack...") matches the puzzle.
+5. **Level 8 Bonus Tap Arrow Tutorial**: Add an interactive tutorial coach step on Level 8 introducing the bonus tap (`+1`/`+2`) numbered arrow.
+6. **Boss Level Overhaul (Level 10 & Milestones)**: Upscale boss grids (Level 10 to 5×5; higher bosses up to 7×7/8×8), increase interlocking depth and candidate bias, bury the crown core arrow behind deep blocker layers, and enforce strict minimal moves.
+7. **Key Arrow Depth**: Make key arrows harder to reach by embedding them beneath multi-tiered blockers and padlock bottlenecks.
+8. **Chapter Backgrounds & Foregrounds**: Add rich chapter-specific vector art and foreground elements (Frost: snowman, snow-draped pines, icicles; Ocean: swimming fish, corals, bubbles, foreground wave ribbons; Canyon: cacti, rock arches; Candy: giant lollipops, candy canes; etc.).
+9. **Bomb Sound Effects & Reactions**: Play `Sound.boom()`, plus arrow shattering audio for destroyed neighbor arrows, and `Sound.rockBreak()` when adjacent rocks are pulverized.
+10. **Google AdMob Production Integration**: Configure Android Gradle dependencies (`com.google.android.gms:play-services-ads:23.6.0`), verify AndroidManifest with user App ID (`ca-app-pub-2045017572246251~8003856281`), and set `ads.js` to target production interstitial ID `ca-app-pub-2045017572246251/9309199096` directly in live mode.
 
 ---
 
-### 2. User Experience & Visual Design
+## Proposed Changes
 
-#### A. Horizontal Flame Trail Realignment
-- In `style.css`, the `@keyframes flameTonguePulse` animation currently alters `transform: scaleX(...) scaleY(...)` without factoring in rotation. This caused horizontal arrows (`fly-dir-1` and `fly-dir-3`) to discard their 90° rotation and point straight up.
-- Dedicated directional keyframes (`@keyframes flameTonguePulseRight` and `@keyframes flameTonguePulseLeft`) will be introduced to maintain the exact `rotate(90deg)` and `rotate(-90deg)` transforms alongside scale pulsing.
+### 1. Chapter Transitions & Atmospheric Effects
+#### `www/index.html` & `www/css/style.css`
+- Expand `#chapter-wave-transition` into a versatile `#chapter-transition-overlay` supporting 10 distinct chapter animation modes:
+  - **Meadow**: Blooming petal rush and lush meadow grass sweep
+  - **Ocean**: Deep sea tidal wave sweep with rising bubbles and foam crests
+  - **Frost**: Freezing blizzard sheet with falling ice crystals and frosty vignette
+  - **Canyon**: Sandstone rock tumble and red canyon dust storm
+  - **Candy**: Colorful candy drops, wrapped sweets, and lollipop curtain
+  - **Jungle**: Rainforest canopy vines and palm fronds sweeping across
+  - **Volcano**: Rising magma surge, molten lava cracks, and fiery embers
+  - **Night**: Crescent moonlight, drifting dark twilight clouds, and sparkling stardust
+  - **Neon**: Cyberpunk grid laser beams and digital pulse
+  - **Galaxy**: Hyperdrive starfield warp and spiral nebula vortex
+- Update `playChapterWaveTransition` in `www/js/main.js` to inspect `toChapter` and activate the corresponding animation theme.
 
-#### B. Full-Screen Ocean Wave Surge Chapter Transition
-- Replaces the curtain pane transition with a multi-layered SVG ocean surge overlay (`#chapter-wave-transition`).
-- Three overlapping wave crests with varying blue and teal tones (`rgba(14, 116, 144, 0.95)`, `rgba(6, 182, 212, 0.9)`, and `rgba(56, 189, 248, 0.92)`) surge upwards from below the viewport (`translateY(100%)` to `translateY(0%)`).
-- At maximum crest, the chapter announcement card floats smoothly into view with the chapter title, subtitle, and badge.
-- As the wave crest washes back downward (`translateY(-105%)` or receding downward), the newly generated level and thematic scenery are revealed.
+### 2. Flame Trail Downward Offset Fix
+#### `www/css/style.css`
+- Adjust `.fly-dir-2 .trail-flame-wrap`, `.warping-arrow.chev-dir-2 .trail-flame-wrap`, and `.trail-flame-tongue` positioning for downward flight:
+  - Position `.arrow-trail` with a negative top offset (`top: -105px; bottom: auto;`) so flame tongues trail cleanly behind the top edge of the arrow without overlapping the tile face.
 
-#### C. Boss Victory Replay Policy
-- First victory modal displays the grand celebration: `👑 BOSS DEFEATED!`, `+100 Coins`, and `+1 Hammer`, `+1 Rotate`, `+1 Compass`.
-- Replay victory modal displays: `👑 BOSS CLEARED (REPLAY)`, `+50 Coins`, with the power-up pills omitted and replaced with a clean `"Power-ups already claimed on first clear"` note.
+### 3. Active Theme Card Outline Colors
+#### `www/css/style.css`
+- Update `.theme-card.active` outline to dynamically use `var(--tp-accent, var(--star))` instead of hardcoded yellow.
+- Theme accent values in `THEMES` (`www/js/themes.js`):
+  - `classic`: `#5ee29a` (Light Green)
+  - `candy`: `#ff6ba8` (Vibrant Pink)
+  - `neon`: `#2ef0c6` (Teal Neon)
+  - `gold`: `#ffd166` (Luxe Gold)
+  - `ocean`: `#5ad1ff` (Aqua Cyan)
+  - `halloween`: `#ff7700` (Pumpkin Orange)
 
-#### D. Contextual Settings Modal
-- In `openSettings()`, check the current active screen:
-  - If opened from `#screen-levels`, add a `.level-select-context` class to the settings modal, hiding `#set-shop` and `#set-reset`.
-  - If opened from `#screen-home` or `#screen-game`, remove the class so all options remain accessible.
+### 4. Level 4 Frozen Arrow Guarantee
+#### `www/js/levelgen.js`
+- In `paramsFor(level)`:
+  - For Level 4: Set `ice: 1` so that `buildCandidate` guarantees at least one frozen arrow in the solution order (at index >= 2).
+  - Ensures the Level 4 tutorial dialog ("Frozen arrow! Tap once to crack the ice coating.") matches the board.
+
+### 5. Level 8 Bonus Tap Arrow Tutorial
+#### `www/js/main.js`
+- Update `buildTutorial(level)`:
+  - Add `else if (level === 8)` tutorial coach step:
+    - Finds the arrow with `c.bonus > 0`.
+    - Shows dialog: *"Bonus tap arrow! Clear this arrow to add extra taps to your counter."*
+    - Points to the bonus arrow on the board.
+
+### 6 & 7. Boss Level Hardening & Key Arrow Obstruction
+#### `www/js/levelgen.js`
+- **Level 10 Boss**:
+  - Upscale grid from 4×4 to 5×5.
+  - Increase arrows to 16, with bias `1.6`.
+  - Add locked paths and key arrows with strict tap limit.
+- **Milestone Bosses (Levels 20, 30, 40, etc.)**:
+  - Upscale grid size by +1 (e.g. Level 20: 6×6, Level 40: 7×7, Level 60: 7×7, Level 80+: 8×8).
+  - Bury the crown boss core arrow deeply in the solution chain (`n - 1`).
+  - Increase interlocking candidate bias (`bias: 1.55 - 1.85`).
+  - Calculate minimal moves strictly accounting for bonus taps.
+- **Key Arrow Hardening**:
+  - In `buildCandidate`: enforce that the key arrow must be placed at a deep solution index (`k >= Math.floor(n * 0.4)`), surrounded on all four sides by blocking arrows or ice/stones, ensuring players must solve multiple perimeter layers before freeing the key.
+
+### 8. Chapter Background & Foreground Scenery
+#### `www/index.html`, `www/css/style.css`, `www/js/main.js`
+- Enrich `CHAPTER_SILHOUETTES` and `#chapter-scenery` in both background and foreground:
+  - **Frost**: Animated falling snow canvas, snowman (ice man) silhouette, ice-encrusted pine trees, glistening icicles.
+  - **Ocean**: Foreground swim fishes, bubbling seabed corals, floating jellyfish, gentle semi-transparent ocean wave crests.
+  - **Canyon**: Giant desert saguaro cacti, natural rock arches, drifting tumbleweed, warm heat shimmer.
+  - **Candy**: Candy canes, floating wrapped bonbons, swirled lollipops, pastel gumdrops.
+  - **Jungle**: Hanging rainforest lianas, tropical monstera leaves, exotic toucan silhouette.
+  - **Volcano**: Rising lava river, glowing ember specks, cracked volcanic rock face.
+  - **Night**: Glowing crescent moon, silhouette owl perched on branch, floating fireflies.
+  - **Neon**: Cyberpunk spires, digital data streams, neon glowing grid lines.
+  - **Galaxy**: Deep space nebula swirls, orbiting moons, Saturn rings, twinkling constellation points.
+
+### 9. Bomb Audio Chain Reactions
+#### `www/js/board.js`
+- In `detonateBomb(idx)`:
+  - Play `Sound.boom?.()`.
+  - Track destroyed neighbor arrows (`destroyedArrows++`) and destroyed rocks (`destroyedStones++`).
+  - If `destroyedArrows > 0`, play arrow break/fly audio (`Sound.fly?.(3)` / `Sound.ice?.()`).
+  - If `destroyedStones > 0`, trigger `Sound.rockBreak?.()`.
+
+### 10. Google AdMob Production Integration
+#### `android/app/build.gradle` & `www/js/ads.js`
+- Update `android/app/build.gradle`:
+  - Add Google Mobile Ads SDK dependency: `implementation 'com.google.android.gms:play-services-ads:23.6.0'`.
+- Verify `android/app/src/main/AndroidManifest.xml`:
+  - Already contains `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-2045017572246251~8003856281" />`.
+- Update `www/js/ads.js`:
+  - Set production ad unit IDs:
+    - App ID: `ca-app-pub-2045017572246251~8003856281`
+    - Interstitial: `ca-app-pub-2045017572246251/9309199096`
+  - Set default adMode to `'live'` directly as selected by the user.
 
 ---
 
-### 3. Key Product Decisions & Trade-Offs
+## Verification Plan
 
-- **Decision 1: Direction-Specific Keyframes for Flame Trails**
-  - *Chosen Approach*: Separate keyframe definitions for horizontal directions (`flameTonguePulseRight` / `flameTonguePulseLeft`) that bundle rotation directly with the scale pulse.
-  - *Why*: Eliminates CSS transform collision bugs where generic scale animations override directional rotation.
+### Automated Checks
+1. Run `lint_applet` to confirm zero syntax or import errors.
+2. Run `compile_applet` to confirm successful build.
+3. Sync updated web assets to `android/app/src/main/assets/public/` using `run_command`.
 
-- **Decision 2: 50 Coin Replay Reward**
-  - *Chosen Approach*: Halve the boss reward on replays (50 coins vs 100 coins) and zero out power-up grants.
-  - *Why*: Directly honors user clarification, prevents infinite power-up accumulation, and maintains healthy coin progression.
-
-- **Decision 3: Multi-Layer Wave SVG Transition**
-  - *Chosen Approach*: Three layered SVG wave paths animated with staggered cubic-bezier curves over 1.6s.
-  - *Why*: Provides organic, fluid motion that feels like a real ocean wave rolling over the screen without lagging on mobile web engines.
-
----
-
-### 4. Technical Architecture & Data Strategy
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                       SCREEN FLOW                           │
-│                                                             │
-│  [ Level Select ] ──► (Settings Click) ──► Hide Shop/Reset │
-│         │                                                   │
-│         ▼                                                   │
-│  [ In-Game Board ] ──► (Horizontal Flight) ──► Flame Trail  │
-│         │                                      (rotate ±90°)│
-│         ▼                                                   │
-│  [ Boss Defeat ]                                            │
-│    ├── First Time ──► +100 Coins + 3 Power-ups              │
-│    └── Replay     ──► +50 Coins (No Power-ups)              │
-│         │                                                   │
-│         ▼                                                   │
-│  [ Chapter Advance ] ──► Wave Surge Animation               │
-│                          (3 Layers Submerge & Recede)       │
-└─────────────────────────────────────────────────────────────┘
-```
-
-#### Files to Modify:
-1. `www/css/style.css`:
-   - Direction-specific flame pulse animations (`flameTonguePulseRight`, `flameTonguePulseLeft`, `flameTonguePulseDown`).
-   - Wave surge transition styles (`.chapter-wave-transition`, `.wave-layer-1`, `.wave-layer-2`, `.wave-layer-3`).
-   - `.level-select-context #set-shop, .level-select-context #set-reset { display: none !important; }`.
-2. `www/index.html`:
-   - Update transition HTML to `#chapter-wave-transition` containing 3 undulating SVG wave crests and the chapter announcement card.
-   - Add id `#set-shop` to the shop button in Settings for clean DOM targeting.
-3. `www/js/main.js`:
-   - `playChapterWaveTransition(toChapter, onDone)` replacing the curtain transition.
-   - Boss reward logic in `win()`: check `isFirstTimeBoss = Save.starsFor(game.level) === 0`.
-   - Update `openSettings()` to detect when active screen is `#screen-levels`.
-   - Sync files to `android/app/src/main/assets/public/`.
+### Manual / Browser Verification
+1. **Chapter Change Transitions**: Navigate between chapters in the level select screen (`#chapter-prev`, `#chapter-next`) and test transition animations for Ocean (waves), Frost (ice/snow), Canyon (rock/dust), Candy (sweets), etc.
+2. **Flame Tongue Downward Offset**: Fire a downward arrow (`dir: 2`) with the Flame trail equipped; verify the flame tongue stays above/behind the arrow rather than on top of it.
+3. **Theme Selection Border**: In the Themes shop, tap "Candy Pop", "Neon Night", "Golden Luxe", "Classic", "Halloween", and "Deep Ocean" to verify the outline border matches each theme's accent color.
+4. **Level 4 Tutorial**: Start Level 4 and verify a frozen arrow is present and highlighted by the coach.
+5. **Level 8 Tutorial**: Start Level 8 and verify the bonus tap tutorial introduces the `+1`/`+2` arrow.
+6. **Level 10 Boss**: Verify Level 10 renders on a 5×5 board with higher arrow count, tight moves, and deep boss core.
+7. **Bomb Explosions**: Detonate a bomb arrow near arrows and stones; verify boom audio, arrow shatter sound, and rock break audio all trigger.
+8. **AdMob Diagnostics**: Open Ad Diagnostics modal and verify live production IDs and SDK status.

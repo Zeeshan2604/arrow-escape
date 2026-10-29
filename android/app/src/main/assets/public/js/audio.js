@@ -80,6 +80,10 @@ export const Sound = {
     tone({ freq: 260, to: 80, type: 'square', dur: 0.18, gain: 0.2, delay: 0.02 });
     noise(0.16, 0.18, 1200, 0.05);
   },
+  shatter() {
+    noise(0.2, 0.22, 1000);
+    tone({ freq: 480, to: 140, type: 'sawtooth', dur: 0.16, gain: 0.18, delay: 0.02 });
+  },
   milestone() { [784, 988, 1175, 1568].forEach((f, i) => tone({ freq: f, type: 'square', dur: 0.1, gain: 0.08, delay: i * 0.05 })); },
   win() {
     [523, 659, 784, 1047, 1319].forEach((f, i) => {

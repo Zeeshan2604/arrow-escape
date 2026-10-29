@@ -186,6 +186,9 @@ function openOverlay(id) {
 }
 function closeOverlay(id) {
   $(id).classList.add('hidden');
+  if (id === 'settings') {
+    document.body.classList.remove('from-levels');
+  }
   updateOverlayState();
   if (history.state && history.state.overlay === id) { popping = true; history.back(); setTimeout(() => { popping = false; }, 50); }
 }
@@ -436,61 +439,269 @@ export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
       return `<div class="ambient-particle" style="left:${left}%;width:${size}px;height:${size}px;background:${sil.particleColor};box-shadow:0 0 8px ${sil.particleColor};--dur:${dur}s;--delay:${delay}s;"></div>`;
     }).join('');
   }
+
+  // Render rich chapter-specific foreground scenery items
+  const fgHtml = CHAPTER_FOREGROUNDS[chapterIndex] || CHAPTER_FOREGROUNDS[0];
+  const fgGame = $('chapter-foreground-game');
+  const fgLevels = $('chapter-foreground-levels');
+  if (fgGame) fgGame.innerHTML = fgHtml;
+  if (fgLevels) fgLevels.innerHTML = fgHtml;
 }
 
-// Full-Width Scenic Curtain Sweep Chapter Transition
-let curtainTransitionTimer = null;
-export function playChapterCurtainTransition(toChapter, onDone) {
+const CHAPTER_FOREGROUNDS = [
+  // 0: Meadow (Blooming daisies, tall blades of grass & fluttering butterfly)
+  `
+    <div class="fg-item" style="bottom: 0; left: 8px; width: 60px; height: 50px; opacity: 0.65;">
+      <svg viewBox="0 0 60 50" fill="none"><path d="M5,50 Q10,25 22,12 M18,50 Q24,30 35,16 M30,50 Q38,20 48,8" stroke="#5ee29a" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="12" r="4" fill="#ffd166"/><circle cx="35" cy="16" r="3.5" fill="#ffffff"/><circle cx="48" cy="8" r="3" fill="#ffd166"/></svg>
+    </div>
+    <div class="fg-item" style="top: 14%; left: 12%; animation: fgFloatSway 4s ease-in-out infinite alternate; opacity: 0.7;">
+      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12,12 C10,6 2,4 4,12 C6,20 12,14 12,12 Z M12,12 C14,6 22,4 20,12 C18,20 12,14 12,12 Z" fill="#ffd166" opacity="0.85"/><circle cx="12" cy="12" r="1.5" fill="#2b1b00"/></svg>
+    </div>
+  `,
+  // 1: Ocean (Swimming fish, coral & sea kelp)
+  `
+    <div class="fg-item" style="top: 28%; animation: fgFishSwimLeft 14s linear infinite; opacity: 0.75;">
+      <svg width="34" height="20" viewBox="0 0 34 20"><path d="M26,10 C20,3 10,4 2,10 C10,16 20,17 26,10 Z M26,10 L33,4 L31,10 L33,16 Z" fill="#38bdf8"/><circle cx="8" cy="8" r="1.5" fill="#ffffff"/></svg>
+    </div>
+    <div class="fg-item" style="top: 55%; animation: fgFishSwimRight 18s linear 4s infinite; opacity: 0.65;">
+      <svg width="26" height="16" viewBox="0 0 34 20"><path d="M26,10 C20,3 10,4 2,10 C10,16 20,17 26,10 Z M26,10 L33,4 L31,10 L33,16 Z" fill="#ffd166"/><circle cx="8" cy="8" r="1.2" fill="#ffffff"/></svg>
+    </div>
+    <div class="fg-item" style="bottom: 0; right: 10px; width: 55px; height: 60px; opacity: 0.55;">
+      <svg viewBox="0 0 55 60" fill="none"><path d="M15,60 Q5,35 18,10 Q28,40 38,60" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/><path d="M30,60 Q40,30 48,15" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </div>
+  `,
+  // 2: Frost (Ice Man / Snowman, ice-covered tree & hanging frosted icicles)
+  `
+    <div class="fg-item" style="top: 0; left: 0; right: 0; height: 32px; opacity: 0.85;">
+      <svg viewBox="0 0 400 32" preserveAspectRatio="none" style="width:100%;height:100%;"><polygon points="0,0 12,18 24,0 42,26 60,0 85,22 110,0 145,30 180,0 215,20 250,0 285,28 320,0 355,18 390,0 400,0 400,0 0,0" fill="#bae6fd" opacity="0.6"/><polygon points="20,0 35,16 50,0 95,20 140,0 200,22 260,0 305,20 350,0" fill="#ffffff" opacity="0.8"/></svg>
+    </div>
+    <div class="fg-item" style="bottom: 8px; right: 12px; width: 54px; height: 68px; opacity: 0.9;">
+      <svg viewBox="0 0 60 76" style="width:100%;height:100%;">
+        <circle cx="30" cy="54" r="19" fill="#e0f2fe" stroke="#bae6fd" stroke-width="1.5"/>
+        <circle cx="30" cy="27" r="14" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.5"/>
+        <circle cx="25" cy="24" r="1.6" fill="#1e293b"/><circle cx="35" cy="24" r="1.6" fill="#1e293b"/>
+        <polygon points="30,27 21,30 30,31" fill="#ea580c"/>
+        <path d="M20,36 Q30,40 40,36 L43,45 L37,44 L37,38 Q30,41 23,38 Z" fill="#0284c7"/>
+        <rect x="22" y="10" width="16" height="6" fill="#334155" rx="1"/>
+        <rect x="25" y="2" width="10" height="9" fill="#1e293b" rx="1"/>
+      </svg>
+    </div>
+    <div class="fg-item" style="bottom: 6px; left: 10px; width: 44px; height: 56px; opacity: 0.75;">
+      <svg viewBox="0 0 44 56" fill="none"><polygon points="22,6 36,22 8,22" fill="#0284c7" opacity="0.6"/><polygon points="22,4 34,16 10,16" fill="#ffffff" opacity="0.85"/><polygon points="22,18 40,36 4,36" fill="#0369a1" opacity="0.6"/><polygon points="22,16 38,28 6,28" fill="#ffffff" opacity="0.85"/><rect x="19" y="36" width="6" height="16" fill="#78350f" rx="1"/></svg>
+    </div>
+  `,
+  // 3: Canyon (Saguaro cacti & red-rock arches)
+  `
+    <div class="fg-item" style="bottom: 4px; left: 10px; width: 40px; height: 60px; opacity: 0.75;">
+      <svg viewBox="0 0 40 60" fill="none"><path d="M20,60 L20,12 Q20,6 23,6 Q26,6 26,12 L26,60" fill="#c2410c"/><path d="M12,35 L12,25 Q12,20 16,20 L20,20" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/><path d="M26,30 L30,30 Q34,30 34,25 L34,18" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/></svg>
+    </div>
+  `,
+  // 4: Candy (Swirled candy canes & sweet gumdrops)
+  `
+    <div class="fg-item" style="bottom: 4px; right: 12px; width: 36px; height: 58px; opacity: 0.85;">
+      <svg viewBox="0 0 36 58" fill="none"><path d="M14,58 L14,20 Q14,8 24,8 Q34,8 34,20" stroke="#f43f5e" stroke-width="6" stroke-linecap="round"/><path d="M14,58 L14,20 Q14,8 24,8 Q34,8 34,20" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-dasharray="7 7"/></svg>
+    </div>
+  `,
+  // 5: Jungle (Hanging creeping vines & monstera leaves)
+  `
+    <div class="fg-item" style="top: 0; left: 16px; width: 45px; height: 80px; opacity: 0.85;">
+      <svg viewBox="0 0 45 80" fill="none"><path d="M15,0 Q10,35 25,50 Q35,65 20,80" stroke="#16a34a" stroke-width="2.5"/><ellipse cx="23" cy="30" rx="7" ry="4" fill="#22c55e" transform="rotate(-25 23 30)"/><ellipse cx="25" cy="55" rx="8" ry="4" fill="#4ade80" transform="rotate(30 25 55)"/></svg>
+    </div>
+    <div class="fg-item" style="top: 0; right: 24px; width: 40px; height: 65px; opacity: 0.8;">
+      <svg viewBox="0 0 40 65" fill="none"><path d="M25,0 Q30,25 15,45 Q5,55 18,65" stroke="#15803d" stroke-width="2.5"/><ellipse cx="22" cy="25" rx="7" ry="4" fill="#22c55e" transform="rotate(20 22 25)"/></svg>
+    </div>
+  `,
+  // 6: Volcano (Molten lava fissures & rising embers)
+  `
+    <div class="fg-item" style="bottom: 0; left: 0; right: 0; height: 26px; opacity: 0.85;">
+      <svg viewBox="0 0 400 26" preserveAspectRatio="none" style="width:100%;height:100%;"><polygon points="0,26 0,16 60,22 130,12 210,24 290,14 360,20 400,10 400,26" fill="#180404"/><path d="M0,22 Q80,14 160,20 Q270,12 400,18" stroke="#ef4444" stroke-width="2" fill="none" opacity="0.9"/></svg>
+    </div>
+    <div class="fg-item" style="bottom: 15px; left: 25%; animation: fgEmberRise 4s ease-in-out infinite; font-size: 14px;">🔥</div>
+    <div class="fg-item" style="bottom: 15px; right: 30%; animation: fgEmberRise 4.5s ease-in-out 1.5s infinite; font-size: 12px;">✨</div>
+  `,
+  // 7: Night (Hanging amber lantern & fireflies)
+  `
+    <div class="fg-item" style="top: 0; right: 20px; width: 34px; height: 55px; opacity: 0.85;">
+      <svg viewBox="0 0 34 55" fill="none"><line x1="17" y1="0" x2="17" y2="20" stroke="#64748b" stroke-width="1.5"/><rect x="8" y="20" width="18" height="24" rx="4" fill="#fbbf24" stroke="#d97706" stroke-width="2" filter="drop-shadow(0 0 8px #f59e0b)"/><circle cx="17" cy="32" r="4" fill="#ffffff"/></svg>
+    </div>
+  `,
+  // 8: Neon (Holographic circuit tracks)
+  `
+    <div class="fg-item" style="top: 8px; left: 8px; width: 45px; height: 45px; opacity: 0.75;">
+      <svg viewBox="0 0 45 45" fill="none"><path d="M0,15 L25,15 L35,25 L35,45" stroke="#2ef0c6" stroke-width="2"/><circle cx="35" cy="42" r="2.5" fill="#ff2a85"/></svg>
+    </div>
+  `,
+  // 9: Galaxy (Saturn orbital ring & cosmic stardust)
+  `
+    <div class="fg-item" style="top: 14px; right: 16px; width: 46px; height: 32px; opacity: 0.75;">
+      <svg viewBox="0 0 46 32" fill="none"><circle cx="23" cy="16" r="8" fill="#ffd166"/><ellipse cx="23" cy="16" rx="20" ry="5" stroke="#ffb703" stroke-width="2" transform="rotate(-20 23 16)"/></svg>
+    </div>
+  `,
+];
+
+// Thematic Multi-Element Chapter Transitions
+const CHAPTER_WAVE_PATHS = [
+  // 0: Meadow
+  {
+    p3: 'M0,160 C200,120 400,200 600,150 C800,100 1000,190 1200,150 L1200,360 L0,360 Z',
+    p2: 'M0,180 C240,140 480,220 720,160 C960,110 1100,210 1200,170 L1200,360 L0,360 Z',
+    p1: 'M0,210 C180,160 380,240 580,180 C780,130 980,230 1200,190 L1200,360 L0,360 Z',
+  },
+  // 1: Ocean
+  {
+    p3: 'M0,150 C180,210 360,90 540,160 C720,230 950,110 1200,170 L1200,360 L0,360 Z',
+    p2: 'M0,180 C220,110 440,230 660,150 C880,80 1060,200 1200,130 L1200,360 L0,360 Z',
+    p1: 'M0,200 C160,250 360,170 560,220 C760,270 960,180 1200,210 L1200,360 L0,360 Z',
+  },
+  // 2: Frost (Jagged Ice Spikes)
+  {
+    p3: 'M0,170 L150,110 L300,180 L480,90 L650,180 L850,90 L1020,190 L1200,140 L1200,360 L0,360 Z',
+    p2: 'M0,190 L180,130 L360,200 L540,110 L720,190 L900,120 L1080,210 L1200,160 L1200,360 L0,360 Z',
+    p1: 'M0,220 L140,160 L320,230 L500,140 L700,220 L880,140 L1060,230 L1200,180 L1200,360 L0,360 Z',
+  },
+  // 3: Canyon (Mesa stratifications)
+  {
+    p3: 'M0,150 L200,150 L250,110 L450,110 L500,160 L750,160 L800,100 L1050,100 L1100,160 L1200,160 L1200,360 L0,360 Z',
+    p2: 'M0,180 L180,180 L230,130 L420,130 L480,190 L700,190 L760,120 L980,120 L1040,180 L1200,180 L1200,360 L0,360 Z',
+    p1: 'M0,210 L160,210 L210,160 L390,160 L450,220 L660,220 L720,150 L920,150 L980,210 L1200,210 L1200,360 L0,360 Z',
+  },
+  // 4: Candy (Swirled hills)
+  {
+    p3: 'M0,160 C150,100 300,220 450,150 C600,80 750,220 900,140 C1050,70 1200,180 1200,180 L1200,360 L0,360 Z',
+    p2: 'M0,180 C180,120 340,240 500,160 C660,90 820,230 980,160 C1100,110 1200,200 1200,200 L1200,360 L0,360 Z',
+    p1: 'M0,210 C160,150 320,260 480,190 C640,120 800,250 960,180 C1100,140 1200,220 1200,220 L1200,360 L0,360 Z',
+  },
+  // 5: Jungle (Tropical foliage)
+  {
+    p3: 'M0,150 C200,90 350,210 550,140 C750,70 900,200 1100,130 C1180,100 1200,160 1200,160 L1200,360 L0,360 Z',
+    p2: 'M0,180 C220,120 380,240 580,170 C780,100 940,230 1120,160 C1180,130 1200,190 1200,190 L1200,360 L0,360 Z',
+    p1: 'M0,210 C200,150 360,260 560,190 C760,130 920,250 1100,180 C1180,160 1200,220 1200,220 L1200,360 L0,360 Z',
+  },
+  // 6: Volcano (Sharp Magma Crags)
+  {
+    p3: 'M0,170 L200,90 L380,190 L580,80 L760,180 L960,80 L1120,180 L1200,110 L1200,360 L0,360 Z',
+    p2: 'M0,190 L180,120 L350,210 L540,110 L720,200 L910,110 L1080,200 L1200,140 L1200,360 L0,360 Z',
+    p1: 'M0,220 L160,150 L320,230 L500,140 L680,220 L860,140 L1040,220 L1200,170 L1200,360 L0,360 Z',
+  },
+  // 7: Night (Midnight Horizon)
+  {
+    p3: 'M0,160 C260,110 440,210 700,150 C960,90 1120,190 1200,150 L1200,360 L0,360 Z',
+    p2: 'M0,185 C240,140 420,230 680,175 C940,115 1100,215 1200,175 L1200,360 L0,360 Z',
+    p1: 'M0,215 C220,170 400,255 650,205 C900,145 1080,240 1200,205 L1200,360 L0,360 Z',
+  },
+  // 8: Neon (Cyber Sawtooth Spire)
+  {
+    p3: 'M0,180 L150,110 L300,180 L450,110 L600,180 L750,110 L900,180 L1050,110 L1200,180 L1200,360 L0,360 Z',
+    p2: 'M0,200 L150,140 L300,200 L450,140 L600,200 L750,140 L900,200 L1050,140 L1200,200 L1200,360 L0,360 Z',
+    p1: 'M0,225 L150,170 L300,225 L450,170 L600,225 L750,170 L900,225 L1050,170 L1200,225 L1200,360 L0,360 Z',
+  },
+  // 9: Galaxy (Cosmic Hyperbolic Rings)
+  {
+    p3: 'M0,200 C300,100 600,80 900,100 C1050,110 1200,180 1200,180 L1200,360 L0,360 Z',
+    p2: 'M0,220 C320,130 620,110 920,130 C1060,140 1200,200 1200,200 L1200,360 L0,360 Z',
+    p1: 'M0,240 C340,160 640,140 940,160 C1070,170 1200,225 1200,225 L1200,360 L0,360 Z',
+  },
+];
+
+const THEME_PARTICLES = [
+  ['🌸', '🍀', '🌼', '🍃', '🌸', '✨', '🍀', '🌸'], // 0 Meadow
+  ['🫧', '🌊', '🐠', '🫧', '🐚', '🫧', '🐟', '🫧'], // 1 Ocean
+  ['❄️', '🧊', '❄️', '✨', '🧊', '❄️', '💎', '❄️'], // 2 Frost
+  ['🪨', '🏜️', '🪨', '✨', '🪨', '🏜️', '✨', '🪨'], // 3 Canyon
+  ['🍬', '🍭', '🍫', '💖', '🍬', '🍭', '✨', '💖'], // 4 Candy
+  ['🌿', '🌴', '🍃', '🌱', '🌿', '🍃', '🦜', '🌿'], // 5 Jungle
+  ['🔥', '🌋', '💥', '🔥', '✨', '🔥', '💥', '🔥'], // 6 Volcano
+  ['✨', '⭐', '🌙', '💫', '✨', '⭐', '🌙', '✨'], // 7 Night
+  ['⚡', '💎', '✨', '⚡', '💠', '⚡', '💎', '⚡'], // 8 Neon
+  ['🪐', '🌌', '⭐', '🚀', '✨', '🪐', '💫', '🌌'], // 9 Galaxy
+];
+
+let waveTransitionTimer = null;
+export function playChapterWaveTransition(toChapter, onDone) {
   const ch = CHAPTERS[toChapter] || CHAPTERS[0];
-  const overlay = $('chapter-curtain-transition');
+  const overlay = $('chapter-wave-transition');
   if (!overlay) {
     applyChapterAtmosphere($('screen-game'), toChapter, theme);
     if (onDone) onDone();
     return;
   }
 
-  // Sound & Haptics fanfare
-  Sound.milestone();
+  // Sound & Haptics fanfare matching chapter atmosphere
+  if (toChapter === 2) { Sound.ice?.(); Sound.milestone(); }
+  else if (toChapter === 6) { Sound.boom?.(); Sound.milestone(); }
+  else if (toChapter === 1) { Sound.portal?.(); Sound.milestone(); }
+  else { Sound.unlockAll?.(); Sound.milestone(); }
   Haptics.win();
 
   // Populate chapter info
   const iconMap = ['🌿', '🌊', '❄️', '🏜️', '🍭', '🌴', '🌋', '🌙', '⚡', '🌌'];
   const icon = iconMap[toChapter] || '✨';
-  $('curtain-badge').textContent = `CHAPTER ${toChapter} COMPLETED!`;
-  $('curtain-icon').textContent = icon;
-  $('curtain-title').textContent = `Chapter ${toChapter + 1}: ${ch.name}`;
-  $('curtain-sub').textContent = `${ch.mech ? ch.mech.title : 'New Area'} · ${ch.intro || 'New mechanics unlocked'}`;
+  $('wave-card-badge').textContent = `CHAPTER ${toChapter} COMPLETED!`;
+  $('wave-card-icon').textContent = icon;
+  $('wave-card-title').textContent = `Chapter ${toChapter + 1}: ${ch.name}`;
+  $('wave-card-sub').textContent = `${ch.mech ? ch.mech.title : 'New Area'} · ${ch.intro || 'New mechanics unlocked'}`;
 
-  // Start closed curtain sweep
-  overlay.classList.remove('hidden', 'parting');
-  overlay.classList.add('closed');
+  // Apply theme class to transition overlay
+  const themeClassList = [
+    'theme-meadow', 'theme-ocean', 'theme-frost', 'theme-canyon', 'theme-candy',
+    'theme-jungle', 'theme-volcano', 'theme-night', 'theme-neon', 'theme-galaxy'
+  ];
+  themeClassList.forEach(cls => overlay.classList.remove(cls));
+  overlay.classList.add(themeClassList[toChapter] || 'theme-meadow');
+
+  // Morph SVG paths to matching elemental waves/shards
+  const wp = CHAPTER_WAVE_PATHS[toChapter] || CHAPTER_WAVE_PATHS[0];
+  const p1 = $('wave-svg-p1'), p2 = $('wave-svg-p2'), p3 = $('wave-svg-p3');
+  if (p1 && wp.p1) p1.setAttribute('d', wp.p1);
+  if (p2 && wp.p2) p2.setAttribute('d', wp.p2);
+  if (p3 && wp.p3) p3.setAttribute('d', wp.p3);
+
+  // Render floating thematic particles (candies, snowflakes, embers, etc.)
+  const items = THEME_PARTICLES[toChapter] || THEME_PARTICLES[0];
+  const partCont = $('transition-particles');
+  if (partCont) {
+    partCont.innerHTML = items.map((char, i) => {
+      const left = 7 + i * 11 + (i % 3) * 3;
+      const delay = (i * 0.16).toFixed(2);
+      const size = 20 + (i % 3) * 6;
+      return `<span class="sweep-elem" style="left:${left}%;animation-delay:${delay}s;font-size:${size}px;">${char}</span>`;
+    }).join('');
+  }
+
+  // Start wave surge upwards
+  overlay.classList.remove('hidden', 'receding', 'peaking');
+  overlay.classList.add('surging');
 
   // Mark chapter intro as seen
   Save.markIntro(toChapter);
 
-  clearTimeout(curtainTransitionTimer);
+  clearTimeout(waveTransitionTimer);
 
-  // While curtains are closed, swap the atmosphere and scenery to destination chapter
+  // While submerged, swap atmosphere and scenery to destination chapter, and load the new level
   setTimeout(() => {
+    overlay.classList.remove('surging');
+    overlay.classList.add('peaking');
     applyChapterAtmosphere($('screen-game'), toChapter, theme);
     if (onDone) onDone();
-  }, 450);
+  }, 750);
 
-  // Sweep curtains open to reveal the brand new environment!
+  // Waves wash down to unveil the new level smoothly
   setTimeout(() => {
-    overlay.classList.add('parting');
+    overlay.classList.remove('peaking');
+    overlay.classList.add('receding');
     Sound.unlockAll();
-  }, 950);
+  }, 1650);
 
-  // Remove overlay
-  curtainTransitionTimer = setTimeout(() => {
+  // Fully hide overlay after receding
+  waveTransitionTimer = setTimeout(() => {
     overlay.classList.add('hidden');
-    overlay.classList.remove('closed', 'parting');
-  }, 1600);
+    overlay.classList.remove('surging', 'peaking', 'receding');
+  }, 2350);
 }
 
-// Backwards-compatible alias for any callers
-export const playChapterSparkleFX = playChapterCurtainTransition;
+// Backwards-compatible aliases
+export const playChapterCurtainTransition = playChapterWaveTransition;
+export const playChapterSparkleFX = playChapterWaveTransition;
 
 function applyTheme(id) {
   theme = themeById(id);
@@ -521,7 +732,7 @@ function renderThemes() {
     else if (armedTheme === t.id) tag = `<span class="theme-price confirm">Tap to buy ${ic('coin')}${t.price}</span>`;
     else if (s.coins < t.price) tag = `<span class="theme-price poor">${ic('lock')} ${ic('coin')}${t.price}</span>`;
     else tag = `<span class="theme-price">${ic('unlock')} Buy ${ic('coin')}${t.price}</span>`;
-    return `<button class="theme-card${active ? ' active' : ''}${owned ? '' : ' locked'}" data-theme="${t.id}" style="--tp-1:${t.preview[0]};--tp-2:${t.preview[1]};--tp-bg:${t.preview[2]};--tp-chev:${t.chev};--tp-accent:${t.vars['--accent']}">
+    return `<button class="theme-card${active ? ' active' : ''}${owned ? '' : ' locked'}" data-theme="${t.id}" style="--tp-1:${t.preview[0]};--tp-2:${t.preview[1]};--tp-bg:${t.preview[2]};--tp-chev:${t.chev};--tp-accent:${t.vars['--accent']};--tp-card-border:${t.cardBorder || '#ffd166'}">
       <div class="tp"><i></i><i></i><i></i>${ic(t.icon, 'tp-ico')}${owned ? '' : `<span class="tp-lock">${ic('lock')}</span>`}</div>
       <span class="theme-name">${t.name}</span><span class="theme-desc">${t.desc}</span>${tag}</button>`;
   }).join('');
@@ -647,16 +858,8 @@ const TRAILS = [
   },
 ];
 
-const IMPACT_VFX = [
-  { id: 'default', name: 'Diamond Shards', price: 0, sub: 'Standard jewel fragments', icon: '💎', color: '#ffffff' },
-  { id: 'crystal', name: 'Crystal Burst', price: 350, sub: 'Glacial cyan prism splash', icon: '🧊', color: '#5ad1ff' },
-  { id: 'firework', name: 'Sparkler Firework', price: 500, sub: 'High-speed colored sparks', icon: '🎆', color: '#ff4d8b' },
-  { id: 'electric', name: 'Electric Arc', price: 650, sub: 'Crackling lightning discharges', icon: '⚡', color: '#ffd166' },
-];
-
 function renderCosmetics() {
   const tState = Save.trailState();
-  const vState = Save.vfxState();
   const s = Save.get();
 
   $('trails-grid').innerHTML = TRAILS.map(t => {
@@ -681,32 +884,10 @@ function renderCosmetics() {
     `;
   }).join('');
 
-  $('vfx-grid').innerHTML = IMPACT_VFX.map(v => {
-    const isUnlocked = !!vState.unlocked[v.id];
-    const isEquipped = vState.active === v.id;
-    let btnHtml;
-    if (isEquipped) {
-      btnHtml = `<button class="btn btn-primary cosmetic-action-btn" disabled>Equipped ✓</button>`;
-    } else if (isUnlocked) {
-      btnHtml = `<button class="btn btn-accent cosmetic-action-btn" data-equip-vfx="${v.id}">Equip</button>`;
-    } else {
-      const canAfford = s.coins >= v.price;
-      btnHtml = `<button class="btn ${canAfford ? 'btn-primary' : 'btn-ghost'} cosmetic-action-btn" data-buy-vfx="${v.id}" ${!canAfford ? 'disabled' : ''}>${ic('coin')}${v.price}</button>`;
-    }
-    return `
-      <div class="cosmetic-card ${isEquipped ? 'equipped' : ''}">
-        <div class="cosmetic-preview" style="background:rgba(255,255,255,0.08);border:1px solid ${v.color}">${v.icon}</div>
-        <div class="cosmetic-name">${v.name}</div>
-        <div class="cosmetic-sub">${v.sub}</div>
-        ${btnHtml}
-      </div>
-    `;
-  }).join('');
-
   $('trails-grid').querySelectorAll('[data-equip-trail]').forEach(b => {
     b.onclick = () => {
       Save.setTrail(b.dataset.equipTrail);
-      board.setCustomCosmetics(Save.trailState().active, Save.vfxState().active);
+      board.setCustomCosmetics(Save.trailState().active);
       Sound.tap();
       renderCosmetics();
     };
@@ -716,32 +897,11 @@ function renderCosmetics() {
       const id = b.dataset.buyTrail;
       const t = TRAILS.find(x => x.id === id);
       if (t && Save.buyTrail(id, t.price)) {
-        board.setCustomCosmetics(Save.trailState().active, Save.vfxState().active);
+        board.setCustomCosmetics(Save.trailState().active);
         Sound.unlockAll();
         renderCoins();
         renderCosmetics();
         toast(`${t.name} Unlocked & Equipped!`);
-      }
-    };
-  });
-  $('vfx-grid').querySelectorAll('[data-equip-vfx]').forEach(b => {
-    b.onclick = () => {
-      Save.setVfx(b.dataset.equipVfx);
-      board.setCustomCosmetics(Save.trailState().active, Save.vfxState().active);
-      Sound.tap();
-      renderCosmetics();
-    };
-  });
-  $('vfx-grid').querySelectorAll('[data-buy-vfx]').forEach(b => {
-    b.onclick = () => {
-      const id = b.dataset.buyVfx;
-      const v = IMPACT_VFX.find(x => x.id === id);
-      if (v && Save.buyVfx(id, v.price)) {
-        board.setCustomCosmetics(Save.trailState().active, Save.vfxState().active);
-        Sound.unlockAll();
-        renderCoins();
-        renderCosmetics();
-        toast(`${v.name} Unlocked & Equipped!`);
       }
     };
   });
@@ -751,8 +911,8 @@ function renderCosmetics() {
 const STAR_VAULT_TIERS = [
   { stars: 15, unlockPowerup: 'hammer', hammer: 2, coins: 100, label: 'Unlock 🔨 Hammer + 2 Charges + 100 Coins' },
   { stars: 35, unlockPowerup: 'swapper', swapper: 2, coins: 150, label: 'Unlock 🔄 Rotate + 2 Charges + 150 Coins' },
-  { stars: 60, unlockPowerup: 'compass', compass: 2, coins: 200, label: 'Unlock 🧭 Compass + 2 Charges + 200 Coins' },
-  { stars: 100, coins: 300, hammer: 2, swapper: 2, compass: 2, label: '300 Coins + 2 of Each Power-up' },
+  { stars: 60, unlockPowerup: 'ghost', ghost: 2, coins: 200, label: 'Unlock 👻 Ghost + 2 Charges + 200 Coins' },
+  { stars: 100, coins: 300, hammer: 2, swapper: 2, ghost: 2, label: '300 Coins + 2 of Each Power-up' },
   { stars: 150, coins: 500, trail: 'starlight', label: '500 Coins + "Starlight Dust" Trail' },
   { stars: 220, coins: 700, trail: 'sakura', label: '700 Coins + "Sakura Petals" Trail' },
   { stars: 300, coins: 1000, trail: 'cosmic', label: '1000 Coins + "Galaxy Cosmic" Trail' },
@@ -807,17 +967,17 @@ $('vault-close')?.addEventListener('click', () => { Sound.tap(); closeOverlay('s
 
 // ---------- Power-up Refill / Buy Modal ----------
 let currentPuBuyType = 'hammer';
-const PU_PRICES = { hammer: 40, swapper: 35, compass: 30 };
+const PU_PRICES = { hammer: 40, swapper: 35, ghost: 40 };
 function openPowerupBuyModal(type) {
   currentPuBuyType = type;
   const price = PU_PRICES[type] || 35;
-  const titles = { hammer: 'Get More Hammers', swapper: 'Get More Rotates', compass: 'Get More Compasses' };
+  const titles = { hammer: 'Get More Hammers', swapper: 'Get More Rotates', ghost: 'Get More Ghosts' };
   const descs = {
     hammer: 'Shatters any stone, frozen ice, or stuck arrow immediately without spending a move.',
     swapper: 'Rotates any chosen arrow 90° clockwise to create an open exit trajectory.',
-    compass: 'Scans the board and highlights the next 3 optimal arrows to fire in sequence.',
+    ghost: 'Phases any chosen arrow directly through blockers and obstacles to fly free.',
   };
-  const icons = { hammer: '🔨', swapper: '🔄', compass: '🧭' };
+  const icons = { hammer: '🔨', swapper: '🔄', ghost: '👻' };
   $('pu-modal-icon').textContent = icons[type];
   $('pu-modal-title').textContent = titles[type];
   $('pu-modal-desc').textContent = descs[type];
@@ -980,12 +1140,12 @@ $('home-coins').addEventListener('click', () => { Sound.tap(); toast(`${ic('coin
 // ---------- 7-day escalating daily login reward ----------
 const STREAK_LADDER = [
   { coins: 50, label: '50 Coins' },
-  { coins: 75, compass: 1, label: '75 Coins + 1 🧭' },
+  { coins: 75, ghost: 1, label: '75 Coins + 1 👻' },
   { coins: 100, swapper: 1, label: '100 Coins + 1 🔄' },
   { coins: 130, hammer: 1, label: '130 Coins + 1 🔨' },
-  { coins: 160, hammer: 1, swapper: 1, compass: 1, label: '160 Coins + Tool Bundle' },
+  { coins: 160, hammer: 1, swapper: 1, ghost: 1, label: '160 Coins + Tool Bundle' },
   { coins: 220, hammer: 2, label: '220 Coins + 2 🔨' },
-  { coins: 400, hammer: 2, swapper: 2, compass: 2, label: '400 Coins + Grandmaster Pack' },
+  { coins: 400, hammer: 2, swapper: 2, ghost: 2, label: '400 Coins + Grandmaster Pack' },
 ];
 
 let pendingReward = false;
@@ -1006,7 +1166,7 @@ function showReward() {
     <div class="rd${i < dayIx ? ' past' : i === dayIx ? ' today' : ''}" style="animation-delay:${80 + i * 60}ms">
       <span>Day ${i + 1}</span>
       ${ic('coin')}<b>${r.coins}</b>
-      <small style="font-size:10px;opacity:0.9;display:block;margin-top:2px;">${r.hammer ? '🔨' : ''}${r.swapper ? '🔄' : ''}${r.compass ? '🧭' : ''}</small>
+      <small style="font-size:10px;opacity:0.9;display:block;margin-top:2px;">${r.hammer ? '🔨' : ''}${r.swapper ? '🔄' : ''}${r.ghost ? '👻' : ''}</small>
     </div>
   `).join('');
   $('reward-amt').textContent = reward.coins;
@@ -1018,7 +1178,7 @@ function showReward() {
       coins: reward.coins * multiplier,
       hammer: (reward.hammer || 0) * multiplier,
       swapper: (reward.swapper || 0) * multiplier,
-      compass: (reward.compass || 0) * multiplier,
+      ghost: (reward.ghost || reward.compass || 0) * multiplier,
     };
     Save.claimDailyStreak(todayKey(), finalReward);
     flyCoins($('reward-claim'), $('home-coins'), multiplier > 1 ? 16 : 10);
@@ -1120,10 +1280,19 @@ function openSettings() {
   renderSettings();
   const reset = $('set-reset');
   reset.textContent = 'Reset progress'; reset.dataset.arm = '';
+  const fromLevels = document.getElementById('screen-levels')?.classList.contains('active');
+  const inGame = document.getElementById('screen-game')?.classList.contains('active');
+  document.body.classList.toggle('from-levels', !!fromLevels);
+  document.body.classList.toggle('in-level-session', !!inGame);
   openOverlay('settings');
 }
 document.querySelectorAll('[data-settings]').forEach(b => b.addEventListener('click', openSettings));
-$('set-close').addEventListener('click', () => { Sound.tap(); closeOverlay('settings'); });
+$('set-close').addEventListener('click', () => {
+  Sound.tap();
+  document.body.classList.remove('from-levels');
+  document.body.classList.remove('in-level-session');
+  closeOverlay('settings');
+});
 $('set-sound').addEventListener('click', () => { Sound.setEnabled(!Sound.isEnabled()); Save.setSound(Sound.isEnabled()); Sound.tap(); renderSettings(); });
 $('set-music').addEventListener('click', () => {
   Music.setEnabled(!Music.isEnabled());
@@ -1361,16 +1530,14 @@ $('chapter-prev').addEventListener('click', () => {
   if (viewChapter > 0) {
     viewChapter--;
     Sound.tap();
-    renderLevels();
-    showChapterTransition(viewChapter);
+    playChapterWaveTransition(viewChapter, () => renderLevels());
   }
 });
 $('chapter-next').addEventListener('click', () => {
   if (viewChapter < CHAPTERS.length - 1) {
     viewChapter++;
     Sound.tap();
-    renderLevels();
-    showChapterTransition(viewChapter);
+    playChapterWaveTransition(viewChapter, () => renderLevels());
   }
 });
 
@@ -1447,6 +1614,9 @@ const board = new Board($('board'), {
     } else if (r.type === 'locked') {
       Sound.locked();
       toast(`${ic('lock')}Locked! Fire the key arrow first`);
+    } else if (r.type === 'hammerKey') {
+      Sound.locked();
+      toast(`${ic('lock')} The Golden Key is indestructible! Clear its blockers to free it.`);
     } else if (r.type === 'unlock') {
       Sound.unlockAll();
       toast(`${ic('unlock')}${r.count} arrow${r.count === 1 ? '' : 's'} unlocked!`);
@@ -1456,20 +1626,20 @@ const board = new Board($('board'), {
     coachEvent(r);
   },
   onPowerupUsed(type, idx) {
-    if (type === 'hammer' || type === 'swapper' || type === 'compass') {
+    if (type === 'hammer' || type === 'swapper' || type === 'ghost') {
       Save.usePowerup(type);
       game.powerupsUsedThisLevel = (game.powerupsUsedThisLevel || 0) + 1;
       renderPowerupDock();
       Sound.buy();
       Haptics.clear({ combo: 3 });
-      toast(`${type === 'hammer' ? '🔨 Shattered' : type === 'swapper' ? '🔄 Rotated' : '🧭 Revealed'}!`);
+      toast(`${type === 'hammer' ? '🔨 Shattered' : type === 'swapper' ? '🔄 Rotated' : '👻 Phased'}!`);
     }
   },
 });
 
 function renderPowerupDock() {
   const pu = Save.powerups();
-  ['hammer', 'swapper', 'compass'].forEach(t => {
+  ['hammer', 'swapper', 'ghost'].forEach(t => {
     const isUnlocked = Save.isPowerupUnlocked(t);
     const countEl = $(`pu-count-${t}`);
     const btn = $(`pu-${t}`);
@@ -1503,29 +1673,15 @@ function handlePowerupClick(type) {
     openPowerupBuyModal(type);
     return;
   }
-  if (type === 'compass') {
-    const ok = board.showCompass();
-    if (ok) {
-      Save.usePowerup('compass');
-      game.powerupsUsedThisLevel = (game.powerupsUsedThisLevel || 0) + 1;
-      renderPowerupDock();
-      Sound.milestone();
-      Haptics.clear({ combo: 4 });
-      toast(`${ic('bulb')}Compass revealed top 3 steps!`);
-    } else {
-      toast('No clear moves currently available!');
-    }
-    return;
-  }
   board.setPowerupMode(type);
   renderPowerupDock();
   if (board.powerupMode) {
-    toast(`Tap any ${type === 'hammer' ? 'obstacle or arrow to shatter it' : 'arrow to rotate it 90°'}!`);
+    toast(`Tap any ${type === 'hammer' ? 'obstacle or arrow to shatter it' : type === 'ghost' ? 'blocked arrow to phase through obstacles and fly free' : 'arrow to rotate it 90°'}!`);
   }
 }
 $('pu-hammer')?.addEventListener('click', () => handlePowerupClick('hammer'));
 $('pu-swapper')?.addEventListener('click', () => handlePowerupClick('swapper'));
-$('pu-compass')?.addEventListener('click', () => handlePowerupClick('compass'));
+$('pu-ghost')?.addEventListener('click', () => handlePowerupClick('ghost'));
 
 function spendMove() {
   game.moves--;
@@ -1861,13 +2017,30 @@ function buildTutorial(level) {
   } else if (level === 5) {
     steps.push({ msg: 'Stuck? A hint shows a safe arrow. 3 are free, extras cost coins.', hl: 'btn-hint', until: () => true });
     steps.push({ msg: 'Win levels to earn coins. Have fun!', hideAfter: 2000 });
+  } else if (level === 8) {
+    const bonusCell = () => {
+      for (let i = 0; i < board.grid.length; i++) {
+        if (board.grid[i] && (board.grid[i].bonus > 0 || board.grid[i].link > 0)) return i;
+      }
+      return longestFree();
+    };
+    steps.push({
+      msg: 'Tap-adding arrow (+1/+2)! Clear it to replenish your tap counter.',
+      cell: bonusCell,
+      until: r => r.type === 'fly' && r.bonusTaps > 0,
+      skipIf: () => !board.grid.some(c => c && (c.bonus > 0 || c.link > 0)),
+    });
+    steps.push({
+      msg: 'Taps added! Minimal moves are strict—use bonus taps to finish.',
+      hideAfter: 2400,
+    });
   }
   return steps;
 }
 
 function startCoach() {
   clearTimeout(coach.timer);
-  coach.steps = (!game.daily && game.level <= 5 && Save.starsFor(game.level) === 0) ? buildTutorial(game.level) : [];
+  coach.steps = (!game.daily && game.level <= 8 && Save.starsFor(game.level) === 0) ? buildTutorial(game.level) : [];
   coach.i = 0;
   coachStep();
 }
@@ -1919,14 +2092,18 @@ function win() {
   let coins = 0, newBest, best, isLast = false;
 
   if (game.data && game.data.boss) {
-    const firstTime = Save.starsFor(game.level) === 0;
+    const isFirstClear = Save.starsFor(game.level) === 0;
     Save.recordWin(game.level, stars, game.score);
     s.winStreak++;
     s.bestWinStreak = Math.max(s.bestWinStreak, s.winStreak);
-    s.coins += 100;
-    Save.addPowerup('hammer', 1);
-    Save.addPowerup('swapper', 1);
-    Save.addPowerup('compass', 1);
+    if (isFirstClear) {
+      s.coins += 100;
+      Save.addPowerup('hammer', 1);
+      Save.addPowerup('swapper', 1);
+      Save.addPowerup('ghost', 1);
+    } else {
+      s.coins += 50;
+    }
     s.stats.levels++;
     if (stars === 3) s.stats.perfect++;
     s.stats.playMs += elapsed;
@@ -1938,8 +2115,26 @@ function win() {
     Sound.unlockAll();
     board.confetti();
     Haptics.win();
-    $('boss-vic-title').textContent = 'BOSS DEFEATED!';
+    $('boss-vic-title').textContent = isFirstClear ? 'BOSS DEFEATED!' : 'BOSS CLEARED AGAIN!';
     $('boss-vic-name').textContent = `${game.data.bossTitle || 'Sector Guardian'} Shattered!`;
+
+    const rewardsGrid = $('boss-victory')?.querySelector('.boss-rewards-grid');
+    if (rewardsGrid) {
+      if (isFirstClear) {
+        rewardsGrid.innerHTML = `
+          <div class="boss-reward-pill"><svg class="ic"><use href="#i-coin"/></svg> +100 Coins</div>
+          <div class="boss-reward-pill">🔨 +1 Hammer</div>
+          <div class="boss-reward-pill">🔄 +1 Rotate</div>
+          <div class="boss-reward-pill">👻 +1 Ghost</div>
+        `;
+      } else {
+        rewardsGrid.innerHTML = `
+          <div class="boss-reward-pill" style="grid-column: span 2;"><svg class="ic"><use href="#i-coin"/></svg> +50 Coins (Replay Reward)</div>
+          <div class="boss-replay-note" style="grid-column: span 2; font-size: 11px; color: rgba(255,255,255,0.7); margin-top: 4px;">Power-ups already claimed on first victory</div>
+        `;
+      }
+    }
+
     $('boss-victory').classList.remove('hidden');
     updateOverlayState();
     $('boss-vic-claim').onclick = () => {
@@ -1950,7 +2145,7 @@ function win() {
       const curChap = chapterOf(game.level);
       const nextChap = chapterOf(next);
       if (nextChap !== curChap) {
-        playChapterCurtainTransition(nextChap, () => startLevel(next));
+        playChapterWaveTransition(nextChap, () => startLevel(next));
       } else {
         startLevel(next);
       }
@@ -2015,7 +2210,7 @@ function win() {
       const nextChap = chapterOf(next);
       if (wantAd) { primary.disabled = true; try { await Ads.interstitial(); } finally { primary.disabled = false; } }
       if (nextChap !== curChap) {
-        playChapterCurtainTransition(nextChap, () => startLevel(next));
+        playChapterWaveTransition(nextChap, () => startLevel(next));
       } else {
         startLevel(next);
       }
