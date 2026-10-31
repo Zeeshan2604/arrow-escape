@@ -33,7 +33,7 @@ The game contains **no test ads**. On the phone, ads stay completely off until y
 
 ### Put the IDs into the project
 
-- `www/js/ads.js`, the `AD_CONFIG` block at the top: paste your three **ad unit ids** (banner, interstitial, rewarded). The game checks their format and keeps ads off until all three are valid.
+- `www/js/ads.js`, the `AD_CONFIG` block at the top: your three live **ad unit ids** (banner, interstitial, rewarded) are already filled in. The game checks their format and keeps ads off if any is malformed.
 - While developing with live ids, **never tap your own ads** on the device: Google suspends accounts for invalid traffic. Either leave the ids empty on development builds (ads off) or register your phone as a test device in AdMob (**Settings > Test devices**), which makes your live units serve test creatives only on that phone.
 - `android/app/src/main/AndroidManifest.xml`: inside `<application>` add
 

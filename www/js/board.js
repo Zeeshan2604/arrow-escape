@@ -1,4 +1,5 @@
-import { DX, DY, ARROW, STONE, PORTAL, tracePath, neighborsOf } from './levelgen.js';
+import { DX, DY, ARROW, STONE, PORTAL, VOID, tracePath, neighborsOf } from './levelgen.js';
+import { Sound } from './audio.js';
 
 // ---------- easing ----------
 const easeOutBack = t => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
@@ -84,7 +85,7 @@ export class Board {
     this.hint = null;
     this.pointer = null;
     this.spawnT = 0;
-    this.hurt = 0; this.glow = 0; this.shake = 0;
+    this.hurt = 0; this.glow = 0; this.shake = 0; this.blast = 0;
     this.locked = false;
     this.sprites = {};
     this.sweepT = null;
@@ -187,21 +188,46 @@ export class Board {
     const ctx = cv.getContext('2d');
     ctx.scale(this.dpr, this.dpr);
     const surfH = this.cssH - slab;
+    // The panel floats on a soft shadow that stays inside the canvas (the
+    // `slab` strip below the surface is reserved for it). No solid extruded
+    // edge: that read as a hard line under the board.
+    const grid = this.grid || this.level.grid;
+    const isVoid = (x, y) => { const c = grid[y * w + x]; return !!(c && c.kind === VOID); };
+    const shaped = grid.some(c => c && c.kind === VOID);
+    // Panel path: the whole rounded rectangle, or (shaped boards) the union of
+    // the cells that exist, each a rounded square, so the board takes the
+    // shape of the level like a Candy-Crush style board.
+    const panelPath = () => {
+      ctx.beginPath();
+      if (!shaped) { roundRect(ctx, 0, 0, this.cssW, surfH, 24); return; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (isVoid(x, y)) continue;
+        const px = pad + x * cell - 6, py = pad + y * cell - 6;
+        ctx.moveTo(px + 14, py);
+        ctx.arcTo(px + cell + 12, py, px + cell + 12, py + cell + 12, 14);
+        ctx.arcTo(px + cell + 12, py + cell + 12, px, py + cell + 12, 14);
+        ctx.arcTo(px, py + cell + 12, px, py, 14);
+        ctx.arcTo(px, py, px + cell + 12, py, 14);
+        ctx.closePath();
+      }
+    };
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = 18;
-    roundRect(ctx, 0, slab, this.cssW, surfH, 24); ctx.fillStyle = shade(this.palette.board, -0.55); ctx.fill();
+    ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 11; ctx.shadowOffsetY = 5;
+    panelPath(); ctx.fillStyle = shade(this.palette.board, -0.2); ctx.fill();
     ctx.restore();
-    roundRect(ctx, 0, slab, this.cssW, surfH, 24);
-    const eg = ctx.createLinearGradient(0, surfH, 0, surfH + slab);
-    eg.addColorStop(0, shade(this.palette.board, -0.35)); eg.addColorStop(1, shade(this.palette.board, -0.7));
-    ctx.fillStyle = eg; ctx.fill();
-    roundRect(ctx, 0, 0, this.cssW, surfH, 24);
+    panelPath();
     const sg = ctx.createLinearGradient(0, 0, this.cssW, surfH);
     sg.addColorStop(0, shade(this.palette.board, 0.12)); sg.addColorStop(1, shade(this.palette.board, -0.1));
     ctx.fillStyle = sg; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // faint inner rim light, no outline
+    ctx.save(); panelPath(); ctx.clip();
+    const rim = ctx.createLinearGradient(0, 0, 0, surfH);
+    rim.addColorStop(0, 'rgba(255,255,255,0.08)'); rim.addColorStop(0.25, 'rgba(255,255,255,0)'); rim.addColorStop(1, 'rgba(0,0,0,0.12)');
+    ctx.fillStyle = rim; ctx.fillRect(0, 0, this.cssW, surfH);
+    ctx.restore();
     const sr = Math.max(6, cell * 0.18);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (isVoid(x, y)) continue;
       const sx = pad + x * cell + 4, sy = pad + y * cell + 4, ss = cell - 8;
       roundRect(ctx, sx, sy, ss, ss, sr);
       ctx.fillStyle = 'rgba(0,0,0,0.30)'; ctx.fill();
@@ -219,7 +245,7 @@ export class Board {
   // frame loop parks itself so an idle board costs no CPU or battery.
   needsFrame() {
     return this.spawnT < 1.2 || this.effects.length > 0 || this.particles.length > 0 || this.shockwaves.length > 0 || this.floaters.length > 0 ||
-      (this.hint && this.hint.t < 4) || this.pointer != null || this.shake > 0 || this.hurt > 0 || this.glow > 0 ||
+      (this.hint && this.hint.t < 4) || this.pointer != null || this.shake > 0 || this.hurt > 0 || (this.blast || 0) > 0 || this.glow > 0 ||
       this.sweepT != null || (this.lastIdx >= 0 && (this.lastPulseT == null || this.lastPulseT < 2.5));
   }
 
@@ -301,7 +327,7 @@ export class Board {
     if (c.key) {
       this.effects.push({ type: 'wiggle', idx, t: 0 });
       this.shake = 0.15;
-      Sound.locked?.();
+      Sound.locked && Sound.locked();
       return false;
     }
     const { w } = this.level;
@@ -326,16 +352,23 @@ export class Board {
       this.effects.push({ type: 'unlock', idx, t: 0 });
     } else if (c.kind === STONE) {
       this.grid[idx] = null;
-      Sound.rockBreak?.();
+      Sound.rockBreak && Sound.rockBreak();
     } else if (c.kind === ARROW) {
+      // shatter in place: the tile breaks into shards, nothing flies
       this.grid[idx] = null;
-      this.spawnFlyingArrow(x, y, c);
+      const [c1, c2] = this.palette.colors;
+      this.burst(x, y, c1, 18, 1.5);
+      this.burst(x, y, c2, 12, 1.1);
+      this.burst(x, y, '#ffffff', 8, 0.9);
+      this.effects.push({ type: 'quake', idx, t: 0, amp: 1 });
+      Sound.shatter && Sound.shatter();
       this.revealAround(idx);
       this.updateLast();
+      this.hammeredBonus = c.bonus || 0;
     }
     const mode = this.powerupMode;
     this.powerupMode = null;
-    this.events.onPowerupUsed?.(mode || 'hammer', idx);
+    this.events.onPowerupUsed && this.events.onPowerupUsed(mode || 'hammer', idx);
     this.wake();
     try { this.draw(0); } catch (e) { /* ignore */ }
     return true;
@@ -351,7 +384,7 @@ export class Board {
     this.burst(idx % w, Math.floor(idx / w), '#5ad1ff', 14, 1.2);
     const mode = this.powerupMode;
     this.powerupMode = null;
-    this.events.onPowerupUsed?.(mode || 'swapper', idx);
+    this.events.onPowerupUsed && this.events.onPowerupUsed(mode || 'swapper', idx);
     this.wake();
     try { this.draw(0); } catch (e) { /* ignore */ }
     return true;
@@ -396,7 +429,7 @@ export class Board {
 
     const mode = this.powerupMode;
     this.powerupMode = null;
-    this.events.onPowerupUsed?.(mode || 'ghost', idx);
+    this.events.onPowerupUsed && this.events.onPowerupUsed(mode || 'ghost', idx);
     this.events.onTap({
       type: 'fly',
       idx,
@@ -421,74 +454,85 @@ export class Board {
     this.compassHints = free.slice(0, 3);
     this.compassT = 0;
     this.wake();
-    this.events.onPowerupUsed?.('compass', null);
+    this.events.onPowerupUsed && this.events.onPowerupUsed('compass', null);
     try { this.draw(0); } catch (e) { /* ignore */ }
     return true;
   }
 
+  // A bomb arrow blasts the 3x3 around it: stones break, ice melts, locks pop,
+  // neighbouring arrows are cleared; everything two cells out shakes. Each
+  // kind of tile hit plays its own sound (staggered so they read as one
+  // explosion), and the taps of any bonus arrow destroyed are refunded.
   detonateBomb(idx) {
     const { w, h } = this.level;
     const cx = idx % w, cy = Math.floor(idx / w);
-    this.shake = 0.45;
-    Sound.boom?.();
-    this.shockwaves.push({
-      x: this.pad + (cx + 0.5) * this.cell,
-      y: this.pad + (cy + 0.5) * this.cell - this.depth / 2,
-      r0: 8,
-      rMax: this.cell * 2.3,
-      t: 0,
-      dur: 0.45,
-      color: '#ff4d4d',
-      glowColor: 'rgba(255,100,50,0.9)',
-    });
+    this.shake = 0.55;
+    this.blast = 0.6;
+    Sound.boom && Sound.boom();
+    const bx = this.pad + (cx + 0.5) * this.cell, by = this.pad + (cy + 0.5) * this.cell - this.depth / 2;
+    this.shockwaves.push({ x: bx, y: by, r0: 8, rMax: this.cell * 2.3, t: 0, dur: 0.45, color: '#ff4d4d', glowColor: 'rgba(255,100,50,0.9)' });
+    this.shockwaves.push({ x: bx, y: by, r0: 4, rMax: this.cell * 3.2, t: -0.1, dur: 0.6, color: '#ffd166', glowColor: 'rgba(255,209,102,0.7)' });
     this.burst(cx, cy, '#ff4400', 25, 1.8);
     this.burst(cx, cy, '#ffd166', 15, 1.4);
+    this.burst(cx, cy, '#3a3a3a', 12, 1.1);
 
-    // Demolish stones, shatter ice, unlock locks, and destroy adjacent regular arrows in 3x3 blast
-    let stoneDestroyed = false;
-    let arrowsDestroyed = 0;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
+    const sounds = [];          // distinct sounds, played staggered
+    const hit = (name) => { if (!sounds.includes(name)) sounds.push(name); };
+    let bonus = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
         if (dx === 0 && dy === 0) continue;
         const nx = cx + dx, ny = cy + dy;
-        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-          const nIdx = ny * w + nx;
-          const cell = this.grid[nIdx];
-          if (!cell) continue;
-          if (cell.kind === STONE) {
-            this.grid[nIdx] = null;
-            this.burst(nx, ny, '#8d95b3', 18, 1.2);
-            this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
-            stoneDestroyed = true;
-          } else if (cell.kind === ARROW) {
-            if (cell.key || cell.bossCore) {
-              if (cell.ice) {
-                cell.ice = 0;
-                this.burst(nx, ny, '#cfeeff', 14);
-                this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
-              }
-              if (cell.lock) {
-                cell.lock = 0;
-                this.burst(nx, ny, '#ffd166', 10);
-                this.effects.push({ type: 'unlock', idx: nIdx, t: 0 });
-              }
-            } else {
-              this.grid[nIdx] = null;
-              this.burst(nx, ny, '#ff7700', 16, 1.3);
-              this.burst(nx, ny, '#ffd166', 10, 1.0);
-              this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
-              arrowsDestroyed++;
-            }
-          }
+        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+        const nIdx = ny * w + nx;
+        const cell = this.grid[nIdx];
+        if (!cell) continue;
+        const inBlast = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        if (!inBlast) {               // ring 2: just rattled
+          if (cell.kind === ARROW) this.effects.push({ type: 'quake', idx: nIdx, t: 0, amp: 0.6 });
+          continue;
         }
+        if (cell.kind === STONE) {
+          this.grid[nIdx] = null;
+          this.burst(nx, ny, '#8d95b3', 18, 1.2);
+          this.burst(nx, ny, '#5a5f78', 8, 0.9);
+          this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
+          hit('rockBreak');
+        } else if (cell.kind === ARROW) {
+          // Every arrow reacts the way its own mechanic would:
+          //   frozen  -> the ice shatters, the arrow stays
+          //   hidden  -> revealed, the arrow stays
+          //   locked  -> the padlock pops open, the arrow stays
+          //   spinner -> whirls a full turn (back to where it was), stays
+          //   key / boss core -> untouched apart from losing ice or a lock
+          //   bomb    -> goes off too (chain)
+          //   bonus   -> fired by the blast and its taps refunded
+          //   plain   -> cleared
+          let kept = false;
+          if (cell.ice) { cell.ice = 0; kept = true; this.burst(nx, ny, '#cfeeff', 14); this.effects.push({ type: 'crack', idx: nIdx, t: 0 }); hit('melt'); }
+          if (cell.fog) { cell.fog = 0; kept = true; this.burst(nx, ny, '#c3b5ff', 10); this.effects.push({ type: 'reveal', idx: nIdx, t: 0 }); hit('reveal'); }
+          if (cell.lock) { cell.lock = 0; kept = true; this.burst(nx, ny, '#ffd166', 10); this.effects.push({ type: 'unlock', idx: nIdx, t: 0 }); hit('lockPop'); }
+          if (cell.spin) { kept = true; this.effects.push({ type: 'spinFull', idx: nIdx, t: 0 }); hit('spin'); }
+          if (cell.key || cell.bossCore) kept = true;
+          if (kept) {
+            this.effects.push({ type: 'quake', idx: nIdx, t: 0, amp: 1 });
+            this.effects.push({ type: 'flash', idx: nIdx, t: 0 });
+            continue;
+          }
+          if (cell.bonus) { bonus += cell.bonus; hit('coin'); }
+          if (cell.bomb) hit('boom');          // chain reaction
+          if (!cell.bonus && !cell.bomb) hit('shatter');
+          this.grid[nIdx] = null;
+          this.burst(nx, ny, '#ff7700', 16, 1.3);
+          this.burst(nx, ny, '#ffd166', 10, 1.0);
+          this.effects.push({ type: 'crack', idx: nIdx, t: 0 });
+          if (cell.bomb) setTimeout(() => { if (this.level) this.detonateBomb(nIdx); }, 140);
+        }
+        // portals are untouched by the blast
       }
     }
-    if (arrowsDestroyed > 0) {
-      setTimeout(() => Sound.shatter?.(), 60);
-    }
-    if (stoneDestroyed) {
-      setTimeout(() => Sound.rockBreak?.(), 80);
-    }
+    sounds.forEach((name, i) => setTimeout(() => Sound[name] && Sound[name](), 70 + i * 75));
+    return { bonus };
   }
 
   // ---------- input ----------
@@ -496,13 +540,14 @@ export class Board {
     if (this.locked || !this.level || this.spawnT < 0.35) return;
     const idx = this.cellAt(e.clientX, e.clientY);
     if (idx < 0) return;
+    if (this.grid[idx] && this.grid[idx].kind === VOID) return;
 
     if (this.powerupMode === 'hammer') {
       const ok = this.useHammer(idx);
       if (!ok) {
         const c = this.grid[idx];
         if (c && c.key) {
-          this.events.onTap?.({ type: 'hammerKey', idx });
+          this.events.onTap && this.events.onTap({ type: 'hammerKey', idx });
         }
       }
       return;
@@ -530,7 +575,7 @@ export class Board {
 
     if (c.fog) {
       this.effects.push({ type: 'wiggle', idx, t: 0 });
-      Sound.locked?.();
+      Sound.locked && Sound.locked();
       this.events.onTap({ type: 'fog', idx });
       return;
     }
@@ -584,7 +629,7 @@ export class Board {
     this.grid[idx] = null;
     this.impactBurst(x, y, { key: !!c.key, bonus: bonusTaps > 0, bomb: isBomb, bossCore: isBossCore });
 
-    if (isBomb) this.detonateBomb(idx);
+    const blast = isBomb ? this.detonateBomb(idx) : null;
     if (c.key) this.unlockAll();
     this.revealAround(idx);
     this.updateLast();
@@ -598,68 +643,42 @@ export class Board {
       remaining: this.remaining(),
       free,
       key: !!c.key,
-      bonusTaps,
+      bonusTaps: bonusTaps + (blast ? blast.bonus : 0),
       bomb: isBomb,
       bossCore: isBossCore,
       warped: !!path.warped,
     });
   }
 
+  // Markup for the trail behind a flying tile. Local space (see style.css):
+  // +y is behind the arrow; particles get a sideways drift (--dx), a distance
+  // behind (--dy), a spin (--rot) and a stagger (--delay).
   getTrailDecor(trail) {
-    if (trail === 'neon') {
-      return `
-        <div class="trail-glow trail-glow-neon"></div>
-        <div class="trail-lightning-wrap">
-          <svg class="trail-bolt-svg bolt-1" viewBox="0 0 16 100" preserveAspectRatio="none">
-            <path class="lightning-path" d="M8 0 L3 25 L12 35 L4 65 L13 72 L7 100" />
-          </svg>
-          <svg class="trail-bolt-svg bolt-2" viewBox="0 0 16 100" preserveAspectRatio="none">
-            <path class="lightning-path" d="M8 0 L13 22 L4 36 L12 60 L3 75 L8 100" />
-          </svg>
-          <svg class="trail-bolt-svg bolt-3" viewBox="0 0 16 100" preserveAspectRatio="none">
-            <path class="lightning-path" d="M8 0 L4 28 L14 42 L5 68 L11 80 L8 100" />
-          </svg>
-        </div>
-      `;
+    const n = 6;
+    const p = (cls, i, inner = '', dyBase = 26, spreadPx = 20) => {
+      const s = (i / (n - 1) - 0.5) * 2;
+      return `<span class="trail-p ${cls}" style="--dx:${Math.round(s * spreadPx)}px;--dy:${dyBase + (i % 3) * 16}px;--rot:${Math.round(s * 160)}deg;--delay:${(i * 0.04).toFixed(2)}s">${inner}</span>`;
+    };
+    const many = (cls, inner, dy, spread) => Array.from({ length: n }, (_, i) => p(cls, i, inner, dy, spread)).join('');
+    const lines = (cls = '') => `<i class="trail-line ${cls} l1"></i><i class="trail-line ${cls} l2"></i><i class="trail-line ${cls} l3"></i>`;
+    const spark = '<svg class="ic fx-ic"><use href="#i-sparkle"/></svg>';
+    const heart = '<svg class="ic fx-ic"><use href="#i-heart"/></svg>';
+    const star = '<svg class="ic fx-ic"><use href="#i-star"/></svg>';
+    switch (trail) {
+      case 'starlight': return `<div class="trail-glow"></div>${lines()}${many('trail-speck', '', 22, 30)}${many('trail-speck', '', 54, 36)}` +
+        `${[0, 2, 3, 5].map(i => p('trail-spark', i, spark, 30, 24)).join('')}`;
+      case 'flame': return `<div class="trail-glow"></div><i class="trail-tongue t1"></i><i class="trail-tongue t2"></i><i class="trail-tongue t3"></i>${many('trail-ember', '', 34, 20)}${many('trail-ember hot', '', 66, 30)}`;
+      case 'sakura': return `<div class="trail-glow"></div>${lines('soft')}${many('trail-petal', heart, 28, 30)}`;
+      case 'neon': return `<div class="trail-glow"></div>` +
+        `<svg class="trail-bolt b1" viewBox="0 0 16 100" preserveAspectRatio="none"><path d="M8 0 L3 25 L12 35 L4 65 L13 72 L7 100"/></svg>` +
+        `<svg class="trail-bolt b2" viewBox="0 0 16 100" preserveAspectRatio="none"><path d="M8 0 L13 22 L4 36 L12 60 L3 75 L8 100"/></svg>` +
+        `<svg class="trail-bolt b3" viewBox="0 0 16 100" preserveAspectRatio="none"><path d="M8 0 L4 28 L14 42 L5 68 L11 80 L8 100"/></svg>` +
+        `${many('trail-sq', '', 30, 24)}`;
+      case 'cosmic': return `<div class="trail-glow"></div><i class="trail-plume"></i><i class="trail-core"></i><i class="trail-orbit"></i>` +
+        `${many('trail-dust', '', 60, 34)}${[0, 1, 3, 5].map(i => p('trail-star', i, star, 64, 30)).join('')}`;
+      default: return `<div class="trail-glow"></div>${lines()}` +
+        `<span class="trail-p trail-puff" style="--dx:-8px;--dy:40px;--rot:0deg;--delay:.02s"></span><span class="trail-p trail-puff" style="--dx:9px;--dy:52px;--rot:0deg;--delay:.08s"></span>`;
     }
-    if (trail === 'flame') {
-      return `
-        <div class="trail-glow trail-glow-flame"></div>
-        <div class="trail-flame-wrap">
-          <div class="trail-flame-tongue tongue-1"></div>
-          <div class="trail-flame-tongue tongue-2"></div>
-          <div class="trail-flame-tongue tongue-3"></div>
-        </div>
-        <i class="trail-ember ember-1"></i>
-        <i class="trail-ember ember-2"></i>
-      `;
-    }
-    if (trail === 'sakura') {
-      return `
-        <div class="trail-glow trail-glow-sakura"></div>
-        <div class="trail-sakura-wrap">
-          <span class="trail-petal petal-1">🌸</span>
-          <span class="trail-petal petal-2">🌸</span>
-          <span class="trail-petal petal-3">🌸</span>
-        </div>
-      `;
-    }
-    if (trail === 'cosmic') {
-      return `
-        <div class="trail-glow trail-glow-cosmic"></div>
-        <div class="trail-cosmic-wrap">
-          <span class="trail-star star-1">✦</span>
-          <span class="trail-star star-2">★</span>
-          <span class="trail-star star-3">✦</span>
-        </div>
-      `;
-    }
-    return `
-      <div class="trail-glow"></div>
-      <i class="trail-line line-1"></i>
-      <i class="trail-line line-2"></i>
-      <i class="trail-line line-3"></i>
-    `;
   }
 
   spawnFlyingArrow(x, y, cellData) {
@@ -690,16 +709,17 @@ export class Board {
     el.style.setProperty('--arrow-s', `${g.s}px`);
     el.style.setProperty('--arrow-d', `${g.d}px`);
     el.style.setProperty('--arrow-r', `${g.r}px`);
+    el.style.setProperty('--trail-rot', `${cellData.dir * 90}deg`);
 
     let badges = '';
     if (cellData.key) {
       badges += `<svg class="flying-key-badge" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
     }
     if (cellData.bomb) {
-      badges += `<div class="flying-bonus-badge flying-bomb-badge">💣</div>`;
+      badges += `<div class="flying-bonus-badge flying-bomb-badge"><svg class="ic"><use href="#i-bomb"/></svg></div>`;
     }
     if (cellData.bossCore) {
-      badges += `<div class="flying-bonus-badge flying-boss-badge">👑</div>`;
+      badges += `<div class="flying-bonus-badge flying-boss-badge"><svg class="ic"><use href="#i-crown"/></svg></div>`;
     }
     const bonusVal = cellData.bonus || cellData.link;
     if (bonusVal) {
@@ -718,7 +738,7 @@ export class Board {
     `;
 
     el.addEventListener('animationend', () => el.remove());
-    setTimeout(() => { if (el.parentNode) el.remove(); }, 600);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 900);
     this.flightLayer.appendChild(el);
   }
 
@@ -761,11 +781,12 @@ export class Board {
     el1.style.setProperty('--arrow-s', `${g.s}px`);
     el1.style.setProperty('--arrow-d', `${g.d}px`);
     el1.style.setProperty('--arrow-r', `${g.r}px`);
+    el1.style.setProperty('--trail-rot', `${cellData.dir * 90}deg`);
 
     let badges = '';
     if (cellData.key) badges += `<svg class="flying-key-badge" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.7 12.3L21 2M16 7l3 3M13 10l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-    if (cellData.bomb) badges += `<div class="flying-bonus-badge flying-bomb-badge">💣</div>`;
-    if (cellData.bossCore) badges += `<div class="flying-bonus-badge flying-boss-badge">👑</div>`;
+    if (cellData.bomb) badges += `<div class="flying-bonus-badge flying-bomb-badge"><svg class="ic"><use href="#i-bomb"/></svg></div>`;
+    if (cellData.bossCore) badges += `<div class="flying-bonus-badge flying-boss-badge"><svg class="ic"><use href="#i-crown"/></svg></div>`;
     const bonusVal = cellData.bonus || cellData.link;
     if (bonusVal) badges += `<div class="flying-bonus-badge">+${bonusVal}</div>`;
 
@@ -780,11 +801,15 @@ export class Board {
       ${badges}
     `;
 
+    // Into the gate: no rotation; one smooth ease from full size down to the
+    // gate size (PORTAL_MIN) while fading out. The exit starts from that same size.
+    const PORTAL_MIN = 0.28;
     const anim1 = el1.animate([
-      { transform: 'translate3d(0, 0, 0) scale(1) rotate(0deg)', opacity: 1 },
-      { transform: `translate3d(${dx1 * 0.85}px, ${dy1 * 0.85}px, 0) scale(0.92) rotate(0deg)`, opacity: 1, offset: 0.85 },
-      { transform: `translate3d(${dx1}px, ${dy1}px, 0) scale(0.05) rotate(270deg)`, opacity: 0 }
-    ], { duration: dur1, easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'forwards' });
+      { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+      { transform: `translate3d(${dx1 * 0.62}px, ${dy1 * 0.62}px, 0) scale(0.8)`, opacity: 1, offset: 0.62 },
+      { transform: `translate3d(${dx1 * 0.88}px, ${dy1 * 0.88}px, 0) scale(0.5)`, opacity: 0.6, offset: 0.88 },
+      { transform: `translate3d(${dx1}px, ${dy1}px, 0) scale(${PORTAL_MIN})`, opacity: 0 }
+    ], { duration: Math.max(dur1, 380), easing: 'cubic-bezier(.4, .1, .6, .95)', fill: 'forwards' });
 
     this.flightLayer.appendChild(el1);
 
@@ -796,17 +821,25 @@ export class Board {
         x: pax, y: pay, r0: 4, rMax: this.cell * 1.5, t: 0, dur: 0.32, color: '#5ad1ff', glowColor: 'rgba(90,209,255,0.9)'
       });
       this.shake = 0.16;
-      Sound.portal?.();
+      Sound.portal && Sound.portal();
 
-      // Stage 2: Arrow emerges at Portal B and resumes flight outwards in same direction!
+      // Stage 2, a beat later: the arrow pops out of Portal B, holds for an
+      // instant so the eye catches it, then flies on in its original direction.
+      const lvl = this.level;
+      setTimeout(() => {
+      if (this.level !== lvl || !this.flightLayer) return;
       const pbx = this.pad + (bx + 0.5) * this.cell;
       const pby = this.pad + (by + 0.5) * this.cell - this.depth / 2;
-
-      // Burst of energy & shockwave at Portal B
+      Sound.portalOut && Sound.portalOut();
       this.burst(bx, by, '#ff8fd0', 24, 1.8);
+      this.burst(bx, by, '#ffffff', 10, 1.2);
       this.shockwaves.push({
         x: pbx, y: pby, r0: 4, rMax: this.cell * 1.6, t: 0, dur: 0.32, color: '#ff8fd0', glowColor: 'rgba(255,143,208,0.9)'
       });
+      this.shockwaves.push({
+        x: pbx, y: pby, r0: 4, rMax: this.cell * 2.2, t: -0.12, dur: 0.4, color: '#ffffff', glowColor: 'rgba(255,255,255,0.7)'
+      });
+      this.wake();
 
       const el2 = document.createElement('div');
       el2.className = `warping-arrow-emerge chev-dir-${cellData.dir} ${trailClass}`.trim();
@@ -820,6 +853,7 @@ export class Board {
       el2.style.setProperty('--arrow-s', `${g.s}px`);
       el2.style.setProperty('--arrow-d', `${g.d}px`);
       el2.style.setProperty('--arrow-r', `${g.r}px`);
+      el2.style.setProperty('--trail-rot', `${cellData.dir * 90}deg`);
 
       el2.innerHTML = `
         <div class="arrow-gloss"></div>
@@ -838,15 +872,22 @@ export class Board {
       const targetX = DX[cellData.dir] * travelDist;
       const targetY = DY[cellData.dir] * travelDist;
 
+      // pop (0-200ms), settle and hold (to 340ms), then fly off (to 900ms) at the normal arrow pace
+      const nudgeX = DX[cellData.dir] * this.cell * 0.35, nudgeY = DY[cellData.dir] * this.cell * 0.35;
+      // Out of the gate: no rotation; starts at the size it went in (PORTAL_MIN),
+      // grows and fades in with one smooth ease, holds a beat, then flies on.
       const anim2 = el2.animate([
-        { transform: 'translate3d(0, 0, 0) scale(0.08) rotate(-180deg)', opacity: 0.1 },
-        { transform: `translate3d(${DX[cellData.dir] * 28}px, ${DY[cellData.dir] * 28}px, 0) scale(1) rotate(0deg)`, opacity: 1, offset: 0.16 },
-        { transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(1) rotate(0deg)`, opacity: 0.95, offset: 0.94 },
-        { transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(1) rotate(0deg)`, opacity: 0, offset: 1.0 }
-      ], { duration: 440, easing: 'cubic-bezier(0.18, 0.8, 0.25, 1)', fill: 'forwards' });
+        { transform: `translate3d(0, 0, 0) scale(${PORTAL_MIN})`, opacity: 0, easing: 'cubic-bezier(.3, .4, .3, 1)' },
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, offset: 0.38, easing: 'linear' },
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1, offset: 0.5, easing: 'cubic-bezier(.4, 0, .9, .5)' },
+        { transform: `translate3d(${nudgeX}px, ${nudgeY}px, 0) scale(1)`, opacity: 1, offset: 0.58, easing: 'linear' },
+        { transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(1)`, opacity: 1, offset: 0.96, easing: 'linear' },
+        { transform: `translate3d(${targetX}px, ${targetY}px, 0) scale(1)`, opacity: 0, offset: 1.0 }
+      ], { duration: 980, fill: 'forwards' });
 
       anim2.onfinish = () => el2.remove();
-      setTimeout(() => { if (el2.parentNode) el2.remove(); }, 600);
+      setTimeout(() => { if (el2.parentNode) el2.remove(); }, 1100);
+      }, 140);
     };
   }
 
@@ -990,6 +1031,7 @@ export class Board {
     if (this.sweepT != null) { this.sweepT += dt; if (this.sweepT > 1.1) this.sweepT = null; }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt);
     if (this.hurt > 0) this.hurt = Math.max(0, this.hurt - dt);
+    if (this.blast > 0) this.blast = Math.max(0, this.blast - dt * 1.4);
     if (this.glow > 0) this.glow = Math.max(0, this.glow - dt);
     if (this.hint) this.hint.t += dt;
     if (this.lastIdx >= 0) this.lastPulseT = (this.lastPulseT || 0) + dt;
@@ -999,7 +1041,7 @@ export class Board {
     this.shockwaves = this.shockwaves.filter(sw => sw.t < sw.dur);
 
     for (const e of this.effects) e.t += dt;
-    const life = { bounce: 0.32, flash: 0.4, crack: 0.3, spin: 0.25, wiggle: 0.3, unlock: 0.4, reveal: 0.4 };
+    const life = { bounce: 0.32, flash: 0.4, crack: 0.3, spin: 0.25, wiggle: 0.3, unlock: 0.4, reveal: 0.4, quake: 0.5, spinFull: 0.55 };
     this.effects = this.effects.filter(e => e.t < (life[e.type] || 0.35));
 
     for (const p of this.particles) {
@@ -1219,7 +1261,7 @@ export class Board {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const idx = y * w + x;
       const c = this.grid[idx];
-      if (!c) continue;
+      if (!c || c.kind === VOID) continue;
       // drop-in spawn animation, staggered by diagonal
       const delay = (x + y) * 0.035;
       const st = Math.max(0, Math.min(1, (this.spawnT - delay) / 0.38));
@@ -1229,7 +1271,9 @@ export class Board {
         if (e.type === 'bounce') { const k = Math.sin(Math.min(1, e.t / 0.32) * Math.PI) * cell * 0.22; ox = DX[e.dir] * k; oy += DY[e.dir] * k; }
         if (e.type === 'flash') flashAmt = 1 - e.t / 0.4;
         if (e.type === 'spin') angle = (e.from + easeOutCubic(Math.min(1, e.t / 0.25))) * Math.PI / 2;
+        if (e.type === 'spinFull') angle = (c.dir + easeOutCubic(Math.min(1, e.t / 0.55)) * 4) * Math.PI / 2;
         if (e.type === 'wiggle') ox = Math.sin(e.t * 40) * cell * 0.06 * (1 - e.t / 0.3);
+        if (e.type === 'quake') { const k = (1 - Math.min(1, e.t / 0.5)) * (e.amp || 1); ox += Math.sin(e.t * 62) * cell * 0.07 * k; oy += Math.cos(e.t * 51) * cell * 0.045 * k; }
         if (e.type === 'unlock' || e.type === 'reveal' || e.type === 'crack') popAmt = Math.sin(Math.min(1, e.t / 0.4) * Math.PI) * 0.12;
       }
       sc *= 1 + popAmt;
@@ -1576,15 +1620,25 @@ export class Board {
         c.beginPath(); c.arc(0, 0, br, 0, Math.PI * 2);
         c.fillStyle = '#ff4d4d'; c.fill();
         c.strokeStyle = '#ffffff'; c.lineWidth = 1.5; c.stroke();
-        c.font = `${Math.round(br * 1.15)}px sans-serif`;
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText('💣', 0, 1);
+        // bomb: dark body, short fuse, small spark (drawn, no text glyph)
+        const bb = br * 0.5;
+        c.beginPath(); c.arc(-bb * 0.1, bb * 0.3, bb, 0, Math.PI * 2);
+        c.fillStyle = '#1f2937'; c.fill();
+        c.beginPath(); c.moveTo(bb * 0.5, -bb * 0.4); c.lineTo(bb * 1.1, -bb * 1.1);
+        c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1, br * 0.14); c.lineCap = 'round'; c.stroke();
+        c.beginPath(); c.arc(bb * 1.25, -bb * 1.25, Math.max(1.2, br * 0.16), 0, Math.PI * 2);
+        c.fillStyle = '#ffd166'; c.fill();
       } else if (kind === 'bossCore') {
         const br = Math.max(8, g.s * 0.18);
         c.translate(0, -g.s * 0.34);
-        c.font = `${Math.round(br * 1.4)}px sans-serif`;
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.fillText('👑', 0, 0);
+        // crown: 5-point zigzag polygon filled gold (drawn, no text glyph)
+        const cw = br * 1.4, chh = br * 1.0;
+        c.beginPath();
+        c.moveTo(-cw / 2, chh / 2); c.lineTo(-cw / 2, -chh * 0.3); c.lineTo(-cw * 0.25, -chh * 0.05);
+        c.lineTo(0, -chh / 2); c.lineTo(cw * 0.25, -chh * 0.05); c.lineTo(cw / 2, -chh * 0.3);
+        c.lineTo(cw / 2, chh / 2); c.closePath();
+        c.fillStyle = '#ffd700'; c.fill();
+        c.strokeStyle = '#b45309'; c.lineWidth = Math.max(1, br * 0.1); c.lineJoin = 'round'; c.stroke();
       } else {
         const id = parseInt(String(kind).replace(/\D/g, ''), 10) || 1;
         const br = Math.max(8, g.s * 0.18);

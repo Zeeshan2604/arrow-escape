@@ -1,9 +1,11 @@
-﻿# Minimal static file server for local testing (no installs needed).
-# Usage (from the project folder): powershell -ExecutionPolicy Bypass -File scripts/serve.ps1 [-Port 8090]
-param([int]$Port = 8080)
+# Minimal static file server for local testing (no installs needed).
+# Usage (from the project folder): powershell -ExecutionPolicy Bypass -File scripts/serve.ps1 [-Port 8090] [-Root <folder>]
+#   -Root lets you serve another copy of the game, e.g. the Capacitor build copy:
+#   scripts/serve.ps1 -Port 8092 -Root android/app/src/main/assets/public
+param([int]$Port = 8080, [string]$Root = '')
 
 $proj = Split-Path $PSScriptRoot -Parent
-$root = Join-Path $proj 'www'          # the game (this is what ships in the APK)
+$root = if ($Root) { [IO.Path]::GetFullPath((Join-Path $proj $Root)) } else { Join-Path $proj 'www' }   # the game folder to serve
 $toolsDir = Join-Path $proj 'tools'    # dev-only pages, served at /tools/
 $storeDir = Join-Path (Join-Path $proj 'assets') 'store'   # Play Store art written by tools/store.html
 $mime = @{

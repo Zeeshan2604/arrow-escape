@@ -174,7 +174,7 @@ The ads plugin is installed by `npm install` and copied into the Android project
     android:value="ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY"/>
 ```
 
-Then paste your three ad unit ids into `www\js\ads.js`. `docs/PUBLISHING.md` section 2 shows where each id comes from. Until the unit ids are in, the app runs with ads switched off.
+The three ad unit ids are already in `www\js\ads.js`; `docs/PUBLISHING.md` section 2 shows where they come from if you ever need to change them.
 
 ### Splash screen colour
 

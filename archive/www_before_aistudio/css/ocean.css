@@ -1,0 +1,51 @@
+.ocean-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 1;
+}
+.swim {
+  position: absolute;
+  left: 0;
+  will-change: transform;
+  animation: swim-ltr linear infinite;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.swim.rtl {
+  animation-name: swim-rtl;
+}
+@keyframes swim-ltr {
+  0% { transform: translate3d(-160px, 0, 0); }
+  100% { transform: translate3d(calc(100vw + 60px), 0, 0); }
+}
+@keyframes swim-rtl {
+  0% { transform: translate3d(calc(100vw + 60px), 0, 0); }
+  100% { transform: translate3d(-160px, 0, 0); }
+}
+.bubble {
+  position: absolute;
+  bottom: -30px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: bubble-rise linear infinite;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+@keyframes bubble-rise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: 0.85; }
+  50% { transform: translate3d(12px, -50vh, 0); }
+  90% { opacity: 0.85; }
+  100% { transform: translate3d(-6px, -110vh, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swim, .bubble { animation: none; }
+}

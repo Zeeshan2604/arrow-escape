@@ -17,7 +17,7 @@ What you need in hand:
 
 ## 1. Ad unit ids in the game
 
-File: `www\js\ads.js`, the block at the top. Replace the empty strings:
+File: `www\js\ads.js`, the block at the top. Your three live unit ids are already in place; confirm they match your AdMob console:
 
 ```js
 export const AD_CONFIG = {

@@ -6,7 +6,7 @@ export const DX = [0, 1, 0, -1];
 export const DY = [-1, 0, 1, 0];
 
 // Cell kinds
-export const EMPTY = 0, ARROW = 1, STONE = 2, PORTAL = 3;
+export const EMPTY = 0, ARROW = 1, STONE = 2, PORTAL = 3, VOID = 4;   // VOID: not part of the board (shaped levels); an arrow reaching it has escaped
 
 // Walk from (x,y) in direction d. Returns { clear, blocker, len, warped, portalA, portalB } where
 // blocker is the index of the first occupied cell, len is cells travelled.
@@ -18,7 +18,7 @@ export function tracePath(grid, w, h, x, y, d) {
     const c = grid[idx];
     if (c) {
       if (c.kind === PORTAL && !warped && c.partner >= 0) {
-        // Warp through portal A to partner position portal B and continue in same direction
+        // Warp through portal A to its partner and continue in the same direction
         warped = true;
         portalA = idx;
         portalB = c.partner;
@@ -29,6 +29,7 @@ export function tracePath(grid, w, h, x, y, d) {
         len++;
         continue;
       }
+      if (c.kind === VOID) return { clear: true, blocker: -1, len, warped, portalA, portalB };
       if (c.kind !== EMPTY) return { clear: false, blocker: idx, len, warped, portalA, portalB };
     }
     len++;
@@ -48,332 +49,160 @@ export function neighborsOf(idx, w, h) {
 
 function lerp(a, b, t) { return a + (b - a) * t; }
 
-// Boss titles per 10-level milestone
+// Boss levels: every 10th level. Named bosses for the milestones.
 const BOSS_TITLES = {
-  10: 'Core Sentinel',
-  20: 'Grand Core Sentinel',
-  30: 'Abyssal Titan',
-  40: 'Leviathan Matrix',
-  50: 'Frost Colossus',
-  60: 'Glacial Overlord',
-  70: 'Canyon Behemoth',
-  80: 'Gilded Monarch',
-  90: 'Candy Fortress',
-  100: 'Primal Dreadnought',
+  10: 'Core Sentinel', 20: 'Grand Core Sentinel', 30: 'Tide Warden', 40: 'Leviathan Matrix',
+  50: 'Frost Colossus', 60: 'Glacial Overlord', 70: 'Canyon Behemoth', 80: 'Dune Monarch',
+  90: 'Candy Fortress', 100: 'Sugar Sovereign', 110: 'Jungle Titan', 120: 'Canopy King',
+  130: 'Magma Core', 140: 'Ember Lord', 150: 'Night Watcher', 160: 'Void Sentinel',
+  170: 'Neon Nexus', 180: 'Circuit Overlord', 190: 'Star Devourer', 200: 'Primal Dreadnought',
 };
+
+// Hand-tuned opening (chapter 1): [grid size, arrows] per level 1..20.
+const OPENING = [
+  [3, 3], [3, 4], [3, 4], [3, 5], [4, 7], [4, 8], [4, 8], [4, 9], [4, 10], [5, 16],
+  [5, 12], [5, 13], [5, 13], [5, 14], [5, 14], [5, 15], [5, 15], [5, 16], [6, 20], [6, 22],
+];
+
+// Chapter 1 teaches one mechanic at a time, from level 5 on. Each entry is the
+// first level where the mechanic appears; after that it keeps showing up at a
+// low rate so the player practises it.
+export const FIRST_LEVEL = { bonus: 5, ice: 6, stone: 8, boss: 10, lock: 11, spin: 13, bomb: 15, fog: 17, portal: 19 };
+
+// Spare moves: levels 1-4 are forgiving, from level 5 the budget is strict
+// (exactly the taps a perfect run needs; bonus arrows refund extra taps).
+export function slackFor(level) {
+  if (level <= 2) return 3;
+  if (level === 3) return 2;
+  if (level === 4) return 1;
+  return 0;
+}
+
+// Flavour levels: a few levels per chapter push one mechanic to the extreme
+// and get a name and an icon (shown on the level map and the level banner).
+// Only mechanics the player has already met are used; intro levels are skipped.
+export const FLAVOURS = {
+  iceAge:       { name: 'Ice Age',       icon: 'snow',   needs: 'ice',    apply: p => { p.ice = Math.max(p.ice, 0.55); } },
+  bombParty:    { name: 'Bomb Party',    icon: 'bomb',   needs: 'bomb',   apply: p => { p.bomb = 0.6; p.maxBombs = 4; } },
+  lockdown:     { name: 'Lockdown',      icon: 'key',    needs: 'lock',   apply: p => { p.lock = 0.55; } },
+  blackout:     { name: 'Blackout',      icon: 'cloud',  needs: 'fog',    apply: p => { p.fog = 0.5; } },
+  spinCycle:    { name: 'Spin Cycle',    icon: 'rotate', needs: 'spin',   apply: p => { p.spin = 0.5; } },
+  stoneMaze:    { name: 'Stone Maze',    icon: 'rock',   needs: 'stone',  apply: p => { p.stones = (p.stones || 0) + 3; } },
+  warpZone:     { name: 'Warp Zone',     icon: 'portal', needs: 'portal', apply: p => { p.portal = 1; p.fog = 0; } },
+  tightSqueeze: { name: 'Tight Squeeze', icon: 'target', needs: 'bonus',  apply: p => { p.w = Math.max(4, p.w - 1); p.h = p.w; p.arrows = Math.max(8, Math.round(p.w * p.h * 0.8)); p.bonus = 0.6; } },
+};
+const FLAVOUR_SLOTS = [4, 7, 13, 16];            // positions within a chapter (0-based)
+export function levelFlavour(level) {
+  const idx = indexInChapter(level);
+  if (!FLAVOUR_SLOTS.includes(idx) || level < 12) return null;
+  if (Object.values(FIRST_LEVEL).includes(level)) return null;
+  const keys = Object.keys(FLAVOURS).filter(k => level > FIRST_LEVEL[FLAVOURS[k].needs]);
+  if (!keys.length) return null;
+  const pick = keys[(Math.imul(level, 2654435761) >>> 0) % keys.length];
+  return { id: pick, name: FLAVOURS[pick].name, icon: FLAVOURS[pick].icon };
+}
+
+// Board shapes: cells cut away from the rectangle (Candy-Crush style). Every
+// cut region touches the border, so a cut cell is simply the edge of the
+// board: an arrow flying into it has escaped. Shapes appear more often as the
+// chapters progress and on every boss level.
+export const SHAPES = {
+  notched: (w, h) => { const k = w >= 7 ? 2 : 1, v = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (Math.min(x, w - 1 - x) + Math.min(y, h - 1 - y) < k) v.push(y * w + x); } return v; },
+  diamond: (w, h) => { const r = Math.floor(Math.min(w, h) / 2), cx = (w - 1) / 2, cy = (h - 1) / 2, v = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (Math.abs(x - cx) + Math.abs(y - cy) > r + 0.5) v.push(y * w + x); } return v; },
+  cross: (w, h) => { const a = Math.max(1, Math.floor(w / 3) - (w >= 8 ? 0 : 1)), v = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if ((x < a || x >= w - a) && (y < a || y >= h - a)) v.push(y * w + x); } return v; },
+  zigzag: (w, h) => { const k = Math.max(1, Math.floor(w / 3)), v = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (x + y < k || x + y > (w - 1) + (h - 1) - k) v.push(y * w + x); } return v; },
+};
+const SHAPE_NAMES = { notched: 'Notched', diamond: 'Diamond', cross: 'Cross', zigzag: 'Zigzag' };
+// Which shape a level gets (null = full rectangle)
+export function levelShape(level) {
+  const ci = chapterOf(level), idx = indexInChapter(level);
+  const boss = idx === 9 || idx === 19;
+  if (ci === 0) return boss ? (idx === 9 ? 'notched' : 'diamond') : null;         // chapter 1: shapes only on the bosses
+  if (boss) return ['diamond', 'cross', 'zigzag', 'diamond', 'cross'][(ci + (idx === 19 ? 1 : 0)) % 5];
+  const slots = ci < 3 ? { 5: 'notched', 15: 'zigzag' } : ci < 6 ? { 2: 'notched', 6: 'zigzag', 12: 'cross', 16: 'diamond' } : { 1: 'zigzag', 3: 'notched', 6: 'cross', 11: 'diamond', 14: 'zigzag', 17: 'cross' };
+  return slots[idx] || null;
+}
+
+// Difficulty wave inside a chapter instead of one straight ramp: climb to the
+// first boss (index 9), breathe for two levels, climb again to the chapter boss.
+function curveT(idx) {
+  if (idx <= 8) return (idx / 8) * 0.8;
+  if (idx === 9) return 0.85;
+  if (idx <= 11) return 0.3 + (idx - 10) * 0.1;
+  if (idx <= 18) return 0.45 + ((idx - 12) / 6) * 0.55;
+  return 1;
+}
 
 // Difficulty parameters for a given global level number (1-based).
 export function paramsFor(level) {
+  const p = baseParamsFor(level);
+  const fl = levelFlavour(level);
+  if (fl) { FLAVOURS[fl.id].apply(p); p.flavour = fl; }
+  const shape = levelShape(level);
+  if (shape && p.w >= 5) {
+    p.shape = shape; p.shapeName = SHAPE_NAMES[shape];
+    p.voids = SHAPES[shape](p.w, p.h);
+    const avail = p.w * p.h - p.voids.length;
+    p.arrows = Math.min(p.arrows, Math.round(avail * 0.8));
+    p.stones = Math.min(p.stones || 0, Math.max(0, Math.floor(avail / 10)));
+  }
+  return p;
+}
+function baseParamsFor(level) {
   const ci = chapterOf(level);
   const ch = CHAPTERS[ci];
-  const isBoss = (level % 10 === 0);
-  const bossTitle = BOSS_TITLES[level] || `Sector Guardian MK-${Math.floor(level / 10)}`;
-
-  // CHAPTER 1 (Meadow, Levels 1-20): Pure Arrows + Locks in climax
-  // Tier 1: Levels 1-4 on 3x3 grid
-  if (level >= 1 && level <= 4) {
-    if (level === 1) {
-      return {
-        chapter: 0,
-        w: 3, h: 3,
-        arrows: 3,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
-        slack: 3,
-        bias: 0.2,
-        tutorial: true,
-      };
-    } else if (level === 2) {
-      return {
-        chapter: 0,
-        w: 3, h: 3,
-        arrows: 4,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
-        slack: 2,
-        bias: 0.35,
-        tutorial: true,
-      };
-    } else if (level === 3) {
-      return {
-        chapter: 0,
-        w: 3, h: 3,
-        arrows: 4,
-        ice: 0, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
-        slack: 1,
-        bias: 0.45,
-        tutorial: true,
-      };
-    } else {
-      return {
-        chapter: 0,
-        w: 3, h: 3,
-        arrows: 5,
-        ice: 1, stones: 0, lock: 0, link: 0, spin: 0, fog: 0, bonus: 0, bomb: 0, portal: 0,
-        slack: 1,
-        bias: 0.7,
-        tutorial: true,
-      };
-    }
-  }
-
-  // Boss Level 10: Upscale grid to 5x5, dense interlocking cluster
-  if (level === 10) {
-    return {
-      chapter: 0,
-      w: 5, h: 5,
-      arrows: 16,
-      ice: 0,
-      stones: 0,
-      lock: 0,
-      link: 0,
-      spin: 0,
-      fog: 0,
-      bonus: 0.35,
-      bomb: 0,
-      portal: 0,
-      boss: true,
-      bossTitle: bossTitle,
-      slack: 0,
-      bias: 1.65,
-      tutorial: false,
-    };
-  }
-
-  // Tier 2: Levels 5-15 on 4x4 grid (Minimal moves slack: 0)
-  if (level >= 5 && level <= 15) {
-    const t = (level - 5) / 10;
-    const arrows = Math.round(lerp(7, 12, t));
-    const bias = lerp(0.85, 1.35, t);
-    const bonus = level === 8 ? 1.0 : (level >= 8 ? 0.35 : 0);
-
-    return {
-      chapter: 0,
-      w: 4, h: 4,
-      arrows,
-      ice: 0,
-      stones: 0,
-      lock: 0,
-      link: 0,
-      spin: 0,
-      fog: 0,
-      bonus,
-      bomb: 0,
-      portal: 0,
-      boss: isBoss,
-      bossTitle: isBoss ? bossTitle : null,
-      slack: 0,
-      bias,
-      tutorial: level === 8,
-    };
-  }
-
-  // Tier 3: Levels 16-20 on 5x5 grid (Level 20 Boss upscale to 6x6)
-  if (level >= 16 && level <= 20) {
-    if (level === 20) {
-      return {
-        chapter: 0,
-        w: 6, h: 6,
-        arrows: 22,
-        ice: 0,
-        stones: 0,
-        lock: 0.26,
-        link: 0,
-        spin: 0,
-        fog: 0,
-        bonus: 0.35,
-        bomb: 0,
-        portal: 0,
-        boss: true,
-        bossTitle: bossTitle,
-        slack: 0,
-        bias: 1.7,
-        tutorial: false,
-      };
-    }
-    const t = (level - 16) / 4;
-    const arrows = Math.round(lerp(13, 17, t));
-    const bias = lerp(1.1, 1.45, t);
-    const lock = level >= 17 ? 0.22 : 0;
-
-    return {
-      chapter: 0,
-      w: 5, h: 5,
-      arrows,
-      ice: 0,
-      stones: 0,
-      lock,
-      link: 0,
-      spin: 0,
-      fog: 0,
-      bonus: 0.35,
-      bomb: 0,
-      portal: 0,
-      boss: false,
-      bossTitle: null,
-      slack: 0,
-      bias,
-      tutorial: false,
-    };
-  }
-
-  // CHAPTER 2 (Ocean, Levels 21-40):
-  // Signature Mechanic: FROZEN ICE TILES (❄️), Level 30 & 40 Bosses upscale
-  if (level >= 21 && level <= 40) {
-    if (level === 30) {
-      return {
-        chapter: 1,
-        w: 6, h: 6,
-        arrows: 26,
-        ice: 0.28,
-        stones: 0,
-        lock: 0.22,
-        link: 0,
-        spin: 0.20,
-        fog: 0,
-        bonus: 0.35,
-        bomb: 0,
-        portal: 0,
-        boss: true,
-        bossTitle: bossTitle,
-        slack: 0,
-        bias: 1.72,
-        tutorial: false,
-      };
-    }
-    if (level === 40) {
-      return {
-        chapter: 1,
-        w: 7, h: 7,
-        arrows: 32,
-        ice: 0.28,
-        stones: 0,
-        lock: 0.24,
-        link: 0,
-        spin: 0.20,
-        fog: 0,
-        bonus: 0.35,
-        bomb: 0,
-        portal: 0,
-        boss: true,
-        bossTitle: bossTitle,
-        slack: 0,
-        bias: 1.78,
-        tutorial: false,
-      };
-    }
-    const t = (level - 21) / 19;
-    const size = level <= 28 ? 5 : 6;
-    const arrows = Math.round(lerp(14, 23, t));
-    const bias = lerp(1.15, 1.55, t);
-    const ice = level >= 22 ? 0.24 : 0;
-
-    return {
-      chapter: 1,
-      w: size, h: size,
-      arrows,
-      ice,
-      stones: 0,
-      lock: 0.18,
-      link: 0,
-      spin: 0.20,
-      fog: 0,
-      bonus: 0.35,
-      bomb: 0,
-      portal: 0,
-      boss: false,
-      bossTitle: null,
-      slack: 0,
-      bias,
-      tutorial: false,
-    };
-  }
-
-  // CHAPTER 3 (Frost, Levels 41-60):
-  // Signature Mechanic: INDESTRUCTIBLE STONES (🪨)
-  if (level >= 41 && level <= 60) {
-    const t = (level - 41) / 19;
-    const size = level <= 50 ? 6 : 7;
-    const arrows = Math.round(lerp(20, 30, t));
-    const bias = lerp(1.2, 1.6, t);
-
-    return {
-      chapter: 2,
-      w: size, h: size,
-      arrows,
-      ice: 0.22,
-      stones: level >= 42 ? (level >= 52 ? 3 : 2) : 0,
-      lock: 0.18,
-      link: 0,
-      spin: 0.20,
-      fog: 0,
-      bonus: 0.35,
-      bomb: 0,
-      portal: 0,
-      boss: isBoss,
-      bossTitle: isBoss ? bossTitle : null,
-      slack: 0,
-      bias,
-      tutorial: false,
-    };
-  }
-
-  // CHAPTER 4 (Canyon, Levels 61-80):
-  // Signature Mechanic: BOMB ARROWS (💣 3x3 blast)
-  if (level >= 61 && level <= 80) {
-    const t = (level - 61) / 19;
-    const arrows = Math.round(lerp(26, 36, t));
-    const bias = lerp(1.25, 1.7, t);
-    const bomb = level >= 62 ? 0.28 : 0;
-
-    return {
-      chapter: 3,
-      w: 7, h: 7,
-      arrows,
-      ice: 0.2,
-      stones: 2,
-      lock: 0.18,
-      link: 0,
-      spin: 0.20,
-      fog: 0,
-      bonus: 0.35,
-      bomb,
-      portal: 0,
-      boss: isBoss,
-      bossTitle: isBoss ? bossTitle : null,
-      slack: 0,
-      bias,
-      tutorial: false,
-    };
-  }
-
-  // CHAPTER 5+ (Candy & Beyond, Levels 81+):
-  // Signature Mechanic: WARP PORTALS (🌀) and Grand Master combinations
   const idx = indexInChapter(level);
-  const t = idx / (LEVELS_PER_CHAPTER - 1);
-  const startSize = ch.size[0];
-  const endSize = ch.size[1];
-  const size = Math.round(lerp(startSize, endSize, t));
-  const density = lerp(ch.density[0], ch.density[1], t);
-  const ramp = Math.min(1, 0.5 + t);
-
-  return {
+  const isBoss = idx === 9 || idx === 19;
+  const t = ci === 0 ? idx / (LEVELS_PER_CHAPTER - 1) : curveT(idx);
+  const base = {
     chapter: ci,
-    w: size,
-    h: size,
-    arrows: Math.max(16, Math.round(size * size * density)),
-    ice: 0.18 * ramp,
-    stones: ch.stone ? Math.round(lerp(Math.max(1, ch.stone - 2), ch.stone, t)) : 2,
-    lock: 0.18 * ramp,
-    link: (ch.link || 0) * ramp,
+    ice: 0, stones: 0, lock: 0, bomb: 0, spin: 0, fog: 0, portal: 0, bonus: 0,
+    slack: slackFor(level), bias: ch.bias, tutorial: false,
+    boss: isBoss,
+    bossTitle: isBoss ? (BOSS_TITLES[level] || `Sector Guardian MK-${Math.floor(level / 10)}`) : null,
+  };
+
+  if (ci === 0) {
+    const [w, arrows] = OPENING[idx];
+    const F = FIRST_LEVEL;
+    // On the level that introduces a mechanic it is guaranteed (high rate);
+    // afterwards it appears at a practice rate.
+    const rate = (key, introRate, practiceRate) => level < F[key] ? 0 : (level === F[key] ? introRate : practiceRate);
+    return {
+      ...base,
+      w, h: w, arrows,
+      tutorial: level <= 6,
+      bonus: rate('bonus', 1.0, 0.35),
+      ice: rate('ice', 0.3, 0.12),
+      stones: level < F.stone ? 0 : (level === F.stone ? 1 : (level >= 16 ? 2 : 1)),
+      lock: rate('lock', 0.3, 0.14),
+      spin: rate('spin', 0.3, 0.12),
+      bomb: rate('bomb', 0.4, 0.15),
+      fog: rate('fog', 0.35, 0.14),
+      portal: level >= F.portal ? 1 : 0,
+      bias: lerp(0.3, 1.5, t),
+    };
+  }
+
+  // Later chapters: the chapter's signature mechanic at full rate, everything
+  // met so far mixed in at the chapter's rates (chapters.js), ramping over the
+  // first half of the chapter.
+  const ramp = Math.min(1, 0.5 + t);
+  let size = Math.round(lerp(ch.size[0], ch.size[1], t));
+  if (isBoss) size = Math.min(8, size + 1);
+  const density = lerp(ch.density[0], ch.density[1], t) + (isBoss ? 0.04 : 0);
+  return {
+    ...base,
+    w: size, h: size,
+    arrows: Math.max(10, Math.round(size * size * density)),
+    ice: (ch.ice || 0) * ramp,
+    stones: ch.stone ? Math.round(lerp(Math.max(1, ch.stone - 1), ch.stone, t)) : 0,
+    lock: (ch.lock || 0) * ramp,
+    bomb: (ch.bomb || 0) * ramp,
     spin: (ch.spin || 0) * ramp,
     fog: (ch.fog || 0) * ramp,
-    bonus: 0.35,
-    bomb: 0.25,
-    portal: (level >= 82 && (idx % 2 === 1)) ? 1 : 0,
-    boss: isBoss,
-    bossTitle: isBoss ? bossTitle : null,
-    slack: 0, // exact minimal taps required!
-    bias: ch.bias,
-    tutorial: false,
+    portal: ch.portal ? 1 : 0,
+    bonus: ch.bonus !== undefined ? ch.bonus : 0.35,
   };
 }
 
@@ -385,8 +214,9 @@ const plain = c => c && c.kind === ARROW && !c.ice && !c.key && !c.lock && !c.bo
 function buildCandidate(p, rng) {
   const { w, h } = p;
   const grid = new Array(w * h).fill(null);
+  for (const i of (p.voids || [])) grid[i] = { kind: VOID };
 
-  // Portals: pair of warp gates (Cyan & Magenta)
+  // Portals: a pair of warp gates
   if (p.portal > 0 && w >= 5 && h >= 5) {
     let pTries = 0;
     while (pTries++ < 40) {
@@ -424,7 +254,7 @@ function buildCandidate(p, rng) {
       }
     }
     if (!candidates.length) break;
-    // Weighted pick: longer paths make final board interlocked, while balancing direction variety across Up, Right, Down, Left
+    // Weighted pick: longer paths make the final board interlocked; keep directions varied.
     let total = 0;
     const weights = candidates.map(c => {
       const dirFactor = 1 / (1 + dirCounts[c.d] * 1.5);
@@ -445,148 +275,106 @@ function buildCandidate(p, rng) {
   const solIdx = new Map(forward.map((idx, k) => [idx, k]));
   let iceCount = 0;
 
-  // Boss core arrow: the final central arrow to clear
+  // Boss core arrow: the final arrow to clear
   if (p.boss && n >= 4) {
-    const coreIdx = forward[n - 1];
-    const coreCell = grid[coreIdx];
-    if (coreCell) {
-      coreCell.bossCore = 1;
-    }
+    const coreCell = grid[forward[n - 1]];
+    if (coreCell) coreCell.bossCore = 1;
   }
 
   // Ice: never on the first two arrows of the solution.
   if (p.ice > 0) {
-    if (p.tutorial && n >= 3) {
-      grid[forward[Math.min(2, n - 1)]].ice = 1;
-      iceCount++;
-    } else {
-      for (let k = 2; k < n; k++) if (rng.chance(p.ice)) { grid[forward[k]].ice = 1; iceCount++; }
-      if (iceCount === 0 && n > 2) { grid[forward[n - 1]].ice = 1; iceCount++; }
-    }
+    for (let k = 2; k < n; k++) if (rng.chance(p.ice)) { grid[forward[k]].ice = 1; iceCount++; }
+    if (iceCount === 0 && n > 2) { grid[forward[n - 1]].ice = 1; iceCount++; }
   }
 
-  // Key & locks: the key arrow MUST be deep in the puzzle (k >= 38% of n) and surrounded/blocked
-  // so player must solve many interlocking arrows before reaching the key arrow!
+  // Key & locks: the key fires a good way into the solution, ideally boxed in,
+  // so the player has to work for it; locks only on arrows after it.
   let keyPlaced = false;
   if (p.lock > 0 && n >= 8) {
     const minK = Math.max(3, Math.floor(n * 0.38));
-    const fourSidedCandidates = [];
+    const boxed = [];
     for (let k = minK; k < n - 2; k++) {
       const idx = forward[k];
       const x = idx % w, y = Math.floor(idx / w);
       if (x >= 1 && x <= w - 2 && y >= 1 && y <= h - 2) {
-        const up = (y - 1) * w + x;
-        const down = (y + 1) * w + x;
-        const left = y * w + (x - 1);
-        const right = y * w + (x + 1);
-        if (grid[up] && grid[down] && grid[left] && grid[right]) {
-          const r = tracePath(grid, w, h, x, y, grid[idx].dir);
-          if (!r.clear) {
-            fourSidedCandidates.push({ k, idx });
-          }
-        }
+        const up = (y - 1) * w + x, down = (y + 1) * w + x, left = y * w + (x - 1), right = y * w + (x + 1);
+        if (grid[up] && grid[down] && grid[left] && grid[right] && !tracePath(grid, w, h, x, y, grid[idx].dir).clear) boxed.push({ k, idx });
       }
     }
-
-    if (fourSidedCandidates.length === 0) {
+    if (boxed.length === 0) {
       for (let k = Math.max(2, Math.floor(n * 0.25)); k < n - 2; k++) {
         const idx = forward[k];
-        const x = idx % w, y = Math.floor(idx / w);
-        const r = tracePath(grid, w, h, x, y, grid[idx].dir);
-        if (!r.clear) fourSidedCandidates.push({ k, idx });
+        if (!tracePath(grid, w, h, idx % w, Math.floor(idx / w), grid[idx].dir).clear) boxed.push({ k, idx });
       }
     }
-
-    if (fourSidedCandidates.length > 0) {
-      const pick = fourSidedCandidates[rng.int(0, fourSidedCandidates.length - 1)];
-      const keyK = pick.k;
-      const keyCell = grid[forward[keyK]];
+    if (boxed.length > 0) {
+      const pick = boxed[rng.int(0, boxed.length - 1)];
+      const keyCell = grid[forward[pick.k]];
       if (keyCell.ice) { keyCell.ice = 0; iceCount--; }
       keyCell.key = 1;
       keyPlaced = true;
       let lockCount = 0;
-      for (let k = keyK + 1; k < n; k++) {
+      for (let k = pick.k + 1; k < n; k++) {
         const c = grid[forward[k]];
-        if (plain(c) && rng.chance(p.lock)) {
-          c.lock = 1;
-          lockCount++;
-        }
+        if (plain(c) && rng.chance(p.lock)) { c.lock = 1; lockCount++; }
       }
-      if (lockCount === 0 && keyK + 1 < n) {
-        const c = grid[forward[keyK + 1]];
-        if (plain(c)) c.lock = 1;
-      }
+      if (lockCount === 0 && pick.k + 1 < n) { const c = grid[forward[pick.k + 1]]; if (plain(c)) c.lock = 1; }
     }
   }
 
-  // Bomb arrows (detonates 3x3 blast when cleared)
+  // Bomb arrows (blast the 3x3 around them when they fly)
   if (p.bomb > 0 && n >= 6) {
-    const bombCandidates = [];
-    for (let k = 1; k < n - 1; k++) {
-      const idx = forward[k];
-      const c = grid[idx];
-      if (plain(c)) bombCandidates.push(idx);
-    }
-    const maxBombs = Math.min(2, Math.max(1, Math.floor(n / 10)));
-    let bombPlaced = 0;
-    while (bombCandidates.length > 0 && bombPlaced < maxBombs) {
-      const pickIdx = rng.int(0, bombCandidates.length - 1);
-      const idx = bombCandidates.splice(pickIdx, 1)[0];
+    const cands = [];
+    for (let k = 1; k < n - 1; k++) if (plain(grid[forward[k]])) cands.push(forward[k]);
+    const maxBombs = Math.min(p.maxBombs || 2, Math.max(1, Math.floor(n / 10)));
+    let placed = 0;
+    while (cands.length > 0 && placed < maxBombs && rng.chance(Math.min(1, p.bomb * 3))) {
+      const idx = cands.splice(rng.int(0, cands.length - 1), 1)[0];
       grid[idx].bomb = 1;
-      bombPlaced++;
+      placed++;
     }
   }
 
-  // Bonus tap numbered arrows (badge 1 gives +1 tap, badge 2 gives +2 taps).
-  // These arrows MUST be blocked by other arrows at level start so the user has to clear blockers first!
-  if ((p.bonus > 0 || p.link > 0) && n >= 5) {
-    const blockedCandidates = [];
+  // Bonus arrows: numbered badge, +1 or +2 moves when they fly. Placed on arrows
+  // that start blocked so the player has to earn them.
+  if (p.bonus > 0 && n >= 5) {
+    const blocked = [];
     for (let k = 1; k < n; k++) {
-      const idx = forward[k];
-      const c = grid[idx];
-      if (plain(c)) {
-        const x = idx % w, y = Math.floor(idx / w);
-        const r = tracePath(grid, w, h, x, y, c.dir);
-        if (!r.clear) {
-          blockedCandidates.push(idx);
-        }
-      }
+      const idx = forward[k], c = grid[idx];
+      if (plain(c) && !tracePath(grid, w, h, idx % w, Math.floor(idx / w), c.dir).clear) blocked.push(idx);
     }
-    if (blockedCandidates.length === 0 && p.tutorial) {
-      for (let k = 1; k < n; k++) {
-        if (plain(grid[forward[k]])) blockedCandidates.push(forward[k]);
-      }
-    }
-
+    if (blocked.length === 0 && p.tutorial) for (let k = 1; k < n; k++) if (plain(grid[forward[k]])) blocked.push(forward[k]);
     const maxBonus = Math.min(2, Math.max(1, Math.floor(n / 8)));
     let placed = 0;
-    while (blockedCandidates.length > 0 && placed < maxBonus) {
-      const pickIdx = rng.int(0, blockedCandidates.length - 1);
-      const idx = blockedCandidates.splice(pickIdx, 1)[0];
-      const c = grid[idx];
-      const val = rng.chance(0.6) ? 1 : 2; // badge 1 (+1 tap) or badge 2 (+2 taps)
-      c.bonus = val;
-      c.link = val; // for badge rendering
+    while (blocked.length > 0 && placed < maxBonus && (placed === 0 ? rng.chance(Math.min(1, p.bonus * 2.5)) : rng.chance(p.bonus))) {
+      const idx = blocked.splice(rng.int(0, blocked.length - 1), 1)[0];
+      grid[idx].bonus = rng.chance(0.6) ? 1 : 2;
       placed++;
     }
   }
 
   // Spinners: rotating never changes occupancy, so the solution stays valid.
+  // At least one spinner whenever the mechanic is on.
   if (p.spin > 0) {
+    let spinCount = 0;
     for (let k = 1; k < n; k++) {
       const c = grid[forward[k]];
-      if (plain(c) && rng.chance(p.spin)) c.spin = 1;
+      if (plain(c) && rng.chance(p.spin)) { c.spin = 1; spinCount++; }
     }
+    if (spinCount === 0) for (let k = 1; k < n; k++) { const c = grid[forward[k]]; if (plain(c)) { c.spin = 1; break; } }
   }
 
   // Fog: hidden arrows must have a neighbour that fires earlier in the solution.
   if (p.fog > 0) {
+    const canHide = (idx, k) => neighborsOf(idx, w, h).some(nb => grid[nb] && grid[nb].kind === ARROW && solIdx.get(nb) < k);
+    let fogCount = 0;
     for (let k = 3; k < n; k++) {
       const idx = forward[k], c = grid[idx];
       if (!plain(c) || !rng.chance(p.fog)) continue;
-      const ok = neighborsOf(idx, w, h).some(nb => grid[nb] && grid[nb].kind === ARROW && solIdx.get(nb) < k);
-      if (ok) c.fog = 1;
+      if (canHide(idx, k)) { c.fog = 1; fogCount++; }
     }
+    // At least one hidden arrow whenever the mechanic is on.
+    if (fogCount === 0) for (let k = 2; k < n; k++) { const idx = forward[k], c = grid[idx]; if (plain(c) && canHide(idx, k)) { c.fog = 1; break; } }
   }
 
   // Count arrows that are free at the start (fewer = harder).
@@ -598,6 +386,36 @@ function buildCandidate(p, rng) {
   return { grid, w, h, arrows: n, iceCount, free, solution: forward, keyPlaced };
 }
 
+function bonusTotal(c) {
+  let b = 0;
+  for (const cell of c.grid) if (cell && cell.kind === ARROW && cell.bonus) b += cell.bonus;
+  return b;
+}
+function budgetFor(c, p) {
+  return Math.max(1, c.arrows + c.iceCount + Math.max(0, p.slack || 0) - bonusTotal(c));
+}
+// Replay the solution: every tap (ice crack or fire) needs a move in hand;
+// a bonus arrow refunds its badge when it flies.
+export function budgetOk(c, moves) {
+  let m = moves;
+  for (const idx of c.solution) {
+    const cell = c.grid[idx];
+    if (!cell) continue;
+    if (cell.ice) { if (m < 1) return false; m--; }
+    if (m < 1) return false;
+    m--;
+    if (cell.bonus) m += cell.bonus;
+  }
+  return true;
+}
+function lastBonusStep(c) {
+  for (let k = c.solution.length - 1; k >= 0; k--) {
+    const cell = c.grid[c.solution[k]];
+    if (cell && cell.bonus) return k;
+  }
+  return -1;
+}
+
 function generate(p, seed, label) {
   const rng = makeRng(seed);
   const tries = p.lock > 0 ? 30 : 16;
@@ -606,18 +424,26 @@ function generate(p, seed, label) {
   for (let i = 0; i < tries; i++) {
     const c = buildCandidate(p, rng);
     if (!fallback || c.arrows > fallback.arrows) fallback = c;
-    if (c.arrows < p.arrows * 0.75) continue; // too sparse, retry
-    if (p.lock > 0 && !c.keyPlaced) continue; // prefer candidates with key blocked on all 4 sides
+    if (c.arrows < p.arrows * 0.75) continue;      // too sparse, retry
+    if (p.lock > 0 && !c.keyPlaced) continue;       // need a key when locks are on
     if (!best) { best = c; continue; }
     // Early levels: easiest (most free arrows). Otherwise: hardest.
     if (p.tutorial ? c.free > best.free : c.free < best.free) best = c;
   }
   if (!best) best = fallback || buildCandidate(p, rng);
-  const totalBonus = best.grid.reduce((sum, c) => sum + (c && c.bonus ? c.bonus : 0), 0);
-  const baseTaps = best.arrows + best.iceCount;
-  const moves = p.tutorial
-    ? Math.max(best.arrows, baseTaps + (p.slack || 0))
-    : Math.max(best.arrows, baseTaps + (p.slack || 0) - totalBonus);
+  // Move budget: every arrow costs a tap, every ice costs one more, plus the
+  // level's spare moves (0 from level 5 on: the budget is exactly a perfect
+  // run). Bonus arrows are part of the budget: their refunds are subtracted up
+  // front, so the player must fire them to finish. The generator checks that
+  // the solution never runs dry before a bonus arrow is reached and strips the
+  // badge from the latest bonus arrows until it holds.
+  let moves = budgetFor(best, p);
+  while (!budgetOk(best, moves)) {
+    const k = lastBonusStep(best);
+    if (k < 0) break;
+    best.grid[best.solution[k]].bonus = 0;
+    moves = budgetFor(best, p);
+  }
   return {
     ...label,
     chapter: p.chapter,
@@ -630,24 +456,24 @@ function generate(p, seed, label) {
     solution: best.solution,
     boss: !!p.boss,
     bossTitle: p.bossTitle || null,
+    flavour: p.flavour || null,
+    shape: p.shape ? { id: p.shape, name: p.shapeName } : null,
   };
 }
 
+// Levels are deterministic: the same level is the same board for everyone,
+// every time (pass an explicit seed for a variant).
 export function generateLevel(level, seed = null) {
   const p = paramsFor(level);
-  // Fresh dynamic seed for every play, retry, and replay unless an explicit seed is provided
-  const actualSeed = (seed !== null && seed !== undefined)
-    ? (seed >>> 0)
-    : (((Math.random() * 0xFFFFFFFF) ^ (Date.now() & 0xFFFFFFFF) ^ (level * 2654435761)) >>> 0);
+  const actualSeed = (seed !== null && seed !== undefined) ? (seed >>> 0) : ((0x9E3779B1 ^ (level * 2654435761)) >>> 0);
   return generate(p, actualSeed, { level, seed: actualSeed });
 }
 
 // Daily challenge: scales with the player's progress. It uses the difficulty
-// curve of the level the player is on (so only mechanics they have met appear),
-// nudged a little harder, and is identical for every player in the same
-// chapter on the same day.
+// curve of the chapter the player is on, nudged a little harder, with a strict
+// move budget, and is identical for every player in the same chapter on the
+// same day.
 export function generateDaily(dateKey, playerLevel = 1) {
-  // Use the midpoint of the player's chapter so everyone in that chapter gets the same board.
   const ci = chapterOf(Math.max(1, Math.min(200, playerLevel)));
   const base = paramsFor(ci * LEVELS_PER_CHAPTER + 11);
   const size = Math.max(5, base.w);
@@ -655,9 +481,10 @@ export function generateDaily(dateKey, playerLevel = 1) {
     ...base,
     w: size, h: size,
     arrows: Math.max(10, Math.round(size * size * Math.min(0.88, (base.arrows / (base.w * base.h)) + 0.04))),
-    slack: Math.max(1, base.slack - 1),
+    slack: playerLevel <= 4 ? 1 : 0,
     bias: base.bias + 0.3,
     tutorial: false,
+    boss: false, bossTitle: null,
   };
   let seed = 0x1234567 + base.chapter * 7919;
   for (const ch of dateKey) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;

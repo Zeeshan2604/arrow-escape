@@ -1,5 +1,5 @@
 import { CHAPTERS, LEVELS_PER_CHAPTER, TOTAL_LEVELS, chapterOf, indexInChapter } from './chapters.js';
-import { generateLevel, generateDaily, tracePath } from './levelgen.js';
+import { generateLevel, generateDaily, tracePath, levelFlavour } from './levelgen.js';
 import { Board } from './board.js';
 import { Sound, Music } from './audio.js';
 import { Save } from './storage.js';
@@ -7,6 +7,8 @@ import { THEMES, themeById } from './themes.js';
 import { Ads } from './ads.js';
 import { Network } from './network.js';
 import { OceanScenery } from './ocean-scenery.js';
+import { MeadowScenery } from './meadow-scenery.js';
+import { CHAPTER_SCENERIES } from './chapter-scenery.js';
 
 const $ = (id) => document.getElementById(id);
 const HINTS_FREE = 3;          // free hints per level
@@ -77,6 +79,15 @@ export const Haptics = {
     else if (combo >= 3) this.triggerWeb(14);
     else this.triggerWeb(10);
   },
+  // a bomb going off: one heavy thump then a rumble
+  boom() {
+    if (Save.get().haptics === false) return;
+    const native = getNativeHaptics();
+    if (native) {
+      try { native.impact({ style: 'HEAVY' }); setTimeout(() => { try { native.impact({ style: 'MEDIUM' }); } catch (e) { /* ignore */ } }, 90); } catch (e) { /* ignore */ }
+    }
+    this.triggerWeb([40, 30, 70, 40, 30]);
+  },
   comboMilestone() {
     if (Save.get().haptics === false) return;
     const native = getNativeHaptics();
@@ -112,7 +123,7 @@ export const Haptics = {
 };
 const vibrate = (pattern) => Haptics.triggerWeb(pattern);
 // Music mood per chapter pair: calm, cool, bright, dark, space.
-const moodFor = (chapter) => Math.min(4, Math.floor(chapter / 2));
+const moodFor = (chapter) => chapter;   // one song per chapter (audio.js SONGS)
 
 const todayKey = () => {
   const d = new Date();
@@ -156,7 +167,6 @@ window.addEventListener('popstate', () => {
   popping = true;
   try {
     $('settings').classList.add('hidden');
-    $('ad-diag').classList.add('hidden');
     $('trophies').classList.add('hidden');
     $('themes').classList.add('hidden');
     $('confirm').classList.add('hidden');
@@ -173,9 +183,9 @@ export function updateOverlayState() {
   if (hasOpen) {
     if (dock) dock.classList.add('hidden');
     if (boss) boss.classList.add('hidden');
-  } else if ($('screen-game')?.classList.contains('active') && !game.over) {
+  } else if (($('screen-game') && $('screen-game').classList.contains('active')) && !game.over) {
     if (dock) dock.classList.remove('hidden');
-    if (boss && game.data?.boss) boss.classList.remove('hidden');
+    if (boss && (game.data && game.data.boss)) boss.classList.remove('hidden');
   }
 }
 
@@ -449,312 +459,23 @@ export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
     }).join('');
   }
 
-  // Chapter 2 (Ocean, index 1) upgraded 5-layer decorative depth system
-  if (chapterIndex === 1) {
-    OceanScenery.mount(el);
-  } else {
-    OceanScenery.unmount(el);
-  }
+  // Layered scenery (meadow-scenery.js, ocean-scenery.js) in the .ocean-layer-* containers
+  const SCENERY = { 0: MeadowScenery, 1: OceanScenery, ...CHAPTER_SCENERIES };
+  Object.entries(SCENERY).forEach(([ci, s]) => { if (Number(ci) !== chapterIndex) s.unmount(el); });
+  if (SCENERY[chapterIndex]) SCENERY[chapterIndex].mount(el);
 
   // Render rich chapter-specific foreground scenery items
-  const fgHtml = CHAPTER_FOREGROUNDS[chapterIndex] !== undefined ? CHAPTER_FOREGROUNDS[chapterIndex] : CHAPTER_FOREGROUNDS[0];
+  const fgHtml = CHAPTER_FOREGROUNDS[chapterIndex] || '';
   const fgGame = $('chapter-foreground-game');
   const fgLevels = $('chapter-foreground-levels');
   if (fgGame) fgGame.innerHTML = fgHtml;
   if (fgLevels) fgLevels.innerHTML = fgHtml;
 }
 
-const CHAPTER_FOREGROUNDS = [
-  // 0: Meadow (Blooming daisies, clover, tall swaying blades of grass & fluttering butterfly)
-  `
-    <div class="fg-item" style="bottom: 0; left: 8px; width: 68px; height: 56px; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
-      <svg viewBox="0 0 68 56" fill="none">
-        <path d="M5,56 Q12,28 24,14 M16,56 Q24,32 36,18 M28,56 Q38,22 50,10 M42,56 Q48,34 58,22" stroke="#5ee29a" stroke-width="2.6" stroke-linecap="round"/>
-        <!-- Daisies -->
-        <circle cx="24" cy="14" r="4.5" fill="#ffd166"/>
-        <circle cx="24" cy="14" r="2.5" fill="#ff9f1c"/>
-        <circle cx="36" cy="18" r="4" fill="#ffffff"/>
-        <circle cx="36" cy="18" r="2" fill="#ffd166"/>
-        <circle cx="50" cy="10" r="3.5" fill="#f472b6"/>
-        <!-- Ladybug on grass blade -->
-        <circle cx="16" cy="38" r="3.5" fill="#ef4444"/>
-        <circle cx="15" cy="37" r="0.8" fill="#000000"/>
-        <circle cx="17" cy="37" r="0.8" fill="#000000"/>
-        <circle cx="16" cy="39" r="0.8" fill="#000000"/>
-      </svg>
-    </div>
-    <!-- Fluttering Meadow Butterfly -->
-    <div class="fg-item" style="top: 14%; left: 10%; animation: butterflyFlutter 5.5s ease-in-out infinite; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
-      <svg width="28" height="24" viewBox="0 0 28 24">
-        <!-- Wings with animated flapping -->
-        <path d="M14,12 C11,4 2,2 4,11 C5,18 13,14 14,12 Z" fill="#ffd166"/>
-        <path d="M14,12 C17,4 26,2 24,11 C23,18 15,14 14,12 Z" fill="#ffd166"/>
-        <circle cx="7" cy="9" r="1.8" fill="#ff6b6b"/>
-        <circle cx="21" cy="9" r="1.8" fill="#ff6b6b"/>
-        <line x1="14" y1="8" x2="14" y2="16" stroke="#2b1b00" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="14" cy="7" r="1.2" fill="#2b1b00"/>
-      </svg>
-    </div>
-    <!-- Dandelion seed puff drifting upward -->
-    <div class="fg-item" style="bottom: 18px; right: 14%; animation: bubbleFloat 6s ease-in-out infinite; opacity: 0.65;">
-      <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
-        <line x1="9" y1="12" x2="9" y2="22" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>
-        <circle cx="9" cy="10" r="1.5" fill="#ffffff"/>
-        <line x1="9" y1="10" x2="3" y2="4" stroke="#ffffff" stroke-width="0.8"/>
-        <line x1="9" y1="10" x2="9" y2="2" stroke="#ffffff" stroke-width="0.8"/>
-        <line x1="9" y1="10" x2="15" y2="4" stroke="#ffffff" stroke-width="0.8"/>
-      </svg>
-    </div>
-    <!-- Wildflower bouquet right -->
-    <div class="fg-item" style="bottom: 0; right: 10px; width: 48px; height: 44px; opacity: 0.75;">
-      <svg viewBox="0 0 48 44" fill="none">
-        <path d="M12,44 Q18,24 28,12 M24,44 Q28,26 38,16" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round"/>
-        <circle cx="28" cy="12" r="4" fill="#a855f7"/>
-        <circle cx="38" cy="16" r="3.5" fill="#facc15"/>
-      </svg>
-    </div>
-  `,
-  // 1: Ocean (Upgraded 5-layer decorative depth system rendered by OceanScenery)
-  '',
-  // 2: Frost (Snowman, Snow-covered Evergreens, Frosted Icicles & Drifting Snowflakes)
-  `
-    <!-- Hanging Frosted Icicles across top -->
-    <div class="fg-item" style="top: 0; left: 0; right: 0; height: 32px; opacity: 0.9;">
-      <svg viewBox="0 0 400 32" preserveAspectRatio="none" style="width:100%;height:100%;">
-        <polygon points="0,0 12,18 24,0 42,26 60,0 85,22 110,0 145,30 180,0 215,20 250,0 285,28 320,0 355,18 390,0 400,0 400,0 0,0" fill="#bae6fd" opacity="0.6"/>
-        <polygon points="20,0 35,16 50,0 95,20 140,0 200,22 260,0 305,20 350,0" fill="#ffffff" opacity="0.85"/>
-      </svg>
-    </div>
-    <!-- Detailed Snowman Bottom Right -->
-    <div class="fg-item" style="bottom: 8px; right: 12px; width: 56px; height: 72px; opacity: 0.95; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
-      <svg viewBox="0 0 60 76" style="width:100%;height:100%;">
-        <circle cx="30" cy="54" r="19" fill="#e0f2fe" stroke="#bae6fd" stroke-width="1.5"/>
-        <circle cx="30" cy="27" r="14" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.5"/>
-        <circle cx="25" cy="24" r="1.6" fill="#1e293b"/><circle cx="35" cy="24" r="1.6" fill="#1e293b"/>
-        <polygon points="30,27 20,30 30,31" fill="#ea580c"/>
-        <path d="M20,36 Q30,40 40,36 L43,45 L37,44 L37,38 Q30,41 23,38 Z" fill="#0284c7"/>
-        <rect x="22" y="10" width="16" height="6" fill="#334155" rx="1"/>
-        <rect x="25" y="2" width="10" height="9" fill="#1e293b" rx="1"/>
-        <circle cx="30" cy="46" r="1.5" fill="#334155"/>
-        <circle cx="30" cy="53" r="1.5" fill="#334155"/>
-      </svg>
-    </div>
-    <!-- Frosted Pine Tree Bottom Left -->
-    <div class="fg-item" style="bottom: 6px; left: 10px; width: 48px; height: 60px; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
-      <svg viewBox="0 0 44 56" fill="none">
-        <polygon points="22,6 36,22 8,22" fill="#0284c7" opacity="0.6"/>
-        <polygon points="22,4 34,16 10,16" fill="#ffffff" opacity="0.9"/>
-        <polygon points="22,18 40,36 4,36" fill="#0369a1" opacity="0.6"/>
-        <polygon points="22,16 38,28 6,28" fill="#ffffff" opacity="0.9"/>
-        <rect x="19" y="36" width="6" height="16" fill="#78350f" rx="1"/>
-      </svg>
-    </div>
-    <!-- Drifting crystalline snowflakes -->
-    <div class="fg-item" style="top: 20%; left: 20%; animation: fgSnowFall 7s linear infinite; font-size: 16px;">❄️</div>
-    <div class="fg-item" style="top: 10%; right: 28%; animation: fgSnowFall 8.5s linear 2.5s infinite; font-size: 14px;">❄️</div>
-    <div class="fg-item" style="top: 35%; left: 45%; animation: fgSnowFall 6.5s linear 4s infinite; font-size: 12px;">✨</div>
-  `,
-  // 3: Canyon (Multi-arm Saguaro Cactus, Mesa Arch, Tumbleweed & Desert Glow)
-  `
-    <!-- Multi-arm Saguaro Cactus with Blossom (Bottom Left) -->
-    <div class="fg-item" style="bottom: 4px; left: 10px; width: 48px; height: 72px; opacity: 0.88; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.4));">
-      <svg viewBox="0 0 48 72" fill="none">
-        <path d="M24,72 L24,14 Q24,7 28,7 Q32,7 32,14 L32,72" fill="#c2410c"/>
-        <path d="M14,42 L14,28 Q14,22 20,22 L24,22" stroke="#ea580c" stroke-width="5" stroke-linecap="round"/>
-        <path d="M32,34 L36,34 Q42,34 42,28 L42,18" stroke="#ea580c" stroke-width="5" stroke-linecap="round"/>
-        <!-- Desert flower on arm -->
-        <circle cx="42" cy="16" r="3.5" fill="#f43f5e"/>
-        <circle cx="42" cy="16" r="1.5" fill="#fef08a"/>
-      </svg>
-    </div>
-    <!-- Red Rock Mesa Arch (Bottom Right) -->
-    <div class="fg-item" style="bottom: 2px; right: 12px; width: 64px; height: 50px; opacity: 0.8; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));">
-      <svg viewBox="0 0 64 50" fill="none">
-        <path d="M6,50 L14,18 L32,12 L50,18 L58,50 Z" fill="#9a3412"/>
-        <path d="M22,50 Q32,24 42,50 Z" fill="rgba(0,0,0,0.4)"/>
-      </svg>
-    </div>
-    <!-- Rolling Desert Tumbleweed -->
-    <div class="fg-item" style="bottom: 6px; animation: tumbleRoll 14s linear infinite; width: 26px; height: 26px; opacity: 0.7;">
-      <svg viewBox="0 0 30 30" fill="none">
-        <circle cx="15" cy="15" r="12" stroke="#d97706" stroke-width="1.8" stroke-dasharray="3 3"/>
-        <path d="M5,15 Q15,5 25,15 Q15,25 5,15" stroke="#b45309" stroke-width="1.4"/>
-        <path d="M15,5 Q25,15 15,25 Q5,15 15,5" stroke="#92400e" stroke-width="1.4"/>
-      </svg>
-    </div>
-  `,
-  // 4: Candy (Swirled Lollipop, Glossy Striped Candy Cane, Wrapped Bonbon, Gumdrops & Sweet Heart)
-  `
-    <!-- Giant Swirled Lollipop on Stick (Top Left) -->
-    <div class="fg-item" style="top: 14%; left: 8%; animation: candyBob 3.8s ease-in-out infinite alternate; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));">
-      <svg width="42" height="66" viewBox="0 0 42 66" fill="none">
-        <line x1="21" y1="36" x2="21" y2="66" stroke="#f1f5f9" stroke-width="3.5" stroke-linecap="round"/>
-        <circle cx="21" cy="21" r="19" fill="#ec4899"/>
-        <path d="M21,5 C29,5 37,13 37,21 C37,29 29,37 21,37 C13,37 5,29 5,21" stroke="#fef08a" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        <path d="M21,10 C26,10 32,15 32,21 C32,27 26,32 21,32 C16,32 10,27 10,21" stroke="#38bdf8" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-        <circle cx="21" cy="21" r="4.5" fill="#f43f5e"/>
-        <circle cx="15" cy="14" r="2" fill="#ffffff" opacity="0.8"/>
-      </svg>
-    </div>
-
-    <!-- Glossy Peppermint Candy Cane with Bow (Bottom Right) -->
-    <div class="fg-item" style="bottom: 4px; right: 10px; width: 44px; height: 72px; opacity: 0.95; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4));">
-      <svg viewBox="0 0 44 72" fill="none">
-        <path d="M16,72 L16,24 Q16,8 28,8 Q40,8 40,24 L40,32" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/>
-        <path d="M16,72 L16,24 Q16,8 28,8 Q40,8 40,24 L40,32" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-dasharray="9 9"/>
-        <path d="M14,68 L14,24 Q14,10 28,10 Q38,10 38,24" stroke="rgba(255,255,255,0.6)" stroke-width="1.8" fill="none"/>
-        <circle cx="16" cy="42" r="3.5" fill="#f472b6"/>
-        <ellipse cx="11" cy="40" rx="4.5" ry="2.5" fill="#fb7185" transform="rotate(-20 11 40)"/>
-        <ellipse cx="21" cy="40" rx="4.5" ry="2.5" fill="#fb7185" transform="rotate(20 21 40)"/>
-      </svg>
-    </div>
-
-    <!-- Wrapped Strawberry Bonbon (Mid Right) -->
-    <div class="fg-item" style="top: 38%; right: 8%; animation: fgFloatSway 4.5s ease-in-out infinite alternate; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
-      <svg width="46" height="28" viewBox="0 0 46 28" fill="none">
-        <polygon points="12,14 2,4 5,14 2,24" fill="#fb7185" opacity="0.85"/>
-        <polygon points="12,14 4,7 6,14 4,21" fill="#fbcfe8" opacity="0.9"/>
-        <polygon points="34,14 44,4 41,14 44,24" fill="#fb7185" opacity="0.85"/>
-        <polygon points="34,14 42,7 40,14 42,21" fill="#fbcfe8" opacity="0.9"/>
-        <ellipse cx="23" cy="14" rx="12" ry="9" fill="#f43f5e"/>
-        <ellipse cx="23" cy="14" rx="10" ry="7" fill="#fb7185"/>
-        <path d="M16,11 Q23,7 30,11" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
-      </svg>
-    </div>
-
-    <!-- Sugar Gumdrops Cluster (Bottom Left) -->
-    <div class="fg-item" style="bottom: 4px; left: 10px; width: 56px; height: 42px; opacity: 0.92; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
-      <svg viewBox="0 0 56 42" fill="none">
-        <path d="M6,42 C6,24 18,20 20,20 C22,20 34,24 34,42 Z" fill="#2dd4bf"/>
-        <circle cx="16" cy="28" r="1.1" fill="#ffffff" opacity="0.9"/>
-        <circle cx="24" cy="32" r="1.2" fill="#ffffff" opacity="0.9"/>
-        <circle cx="14" cy="36" r="0.9" fill="#ffffff" opacity="0.8"/>
-        <path d="M26,42 C26,22 38,18 40,18 C42,18 54,22 54,42 Z" fill="#f472b6"/>
-        <circle cx="36" cy="27" r="1.1" fill="#ffffff" opacity="0.95"/>
-        <circle cx="44" cy="31" r="1.2" fill="#ffffff" opacity="0.95"/>
-        <circle cx="34" cy="35" r="0.9" fill="#ffffff" opacity="0.8"/>
-        <ellipse cx="27" cy="37" rx="9" ry="5" fill="#facc15"/>
-        <path d="M21,36 Q27,34 33,36" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
-      </svg>
-    </div>
-
-    <!-- Sweet Conversation Candy Heart (Top Right) -->
-    <div class="fg-item" style="top: 18%; right: 10%; animation: fgFloatSway 4.2s ease-in-out 1s infinite alternate; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
-      <svg width="28" height="26" viewBox="0 0 28 26">
-        <path d="M14,24 C14,24 2,16 2,8 C2,3 6,0 10,0 C12,0 14,2 14,4 C14,2 16,0 18,0 C22,0 26,3 26,8 C26,16 14,24 14,24 Z" fill="#f472b6"/>
-        <path d="M14,22 C14,22 4,15 4,8 C4,4 7,2 10,2 C12,2 14,3 14,5 C14,3 16,2 18,2 C21,2 24,4 24,8 C24,15 14,22 14,22 Z" fill="#fbcfe8"/>
-        <circle cx="8" cy="6" r="1.5" fill="#ffffff" opacity="0.8"/>
-      </svg>
-    </div>
-  `,
-  // 5: Jungle (Cascading Orchid Vines, Split-leaf Monstera, Perched Toucan & Glowing Spores)
-  `
-    <!-- Cascading jungle vines from top left -->
-    <div class="fg-item" style="top: 0; left: 16px; width: 48px; height: 86px; opacity: 0.9; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.4));">
-      <svg viewBox="0 0 48 86" fill="none">
-        <path d="M15,0 Q10,38 28,52 Q38,68 22,86" stroke="#16a34a" stroke-width="2.6"/>
-        <ellipse cx="23" cy="30" rx="8" ry="4.5" fill="#22c55e" transform="rotate(-25 23 30)"/>
-        <ellipse cx="27" cy="58" rx="9" ry="5" fill="#4ade80" transform="rotate(30 27 58)"/>
-        <!-- Pink tropical orchid blossom -->
-        <circle cx="28" cy="52" r="5" fill="#f43f5e"/>
-        <circle cx="28" cy="52" r="2.5" fill="#fef08a"/>
-      </svg>
-    </div>
-    <!-- Cascading vines top right -->
-    <div class="fg-item" style="top: 0; right: 20px; width: 44px; height: 70px; opacity: 0.85;">
-      <svg viewBox="0 0 44 70" fill="none">
-        <path d="M26,0 Q32,28 16,48 Q6,58 20,70" stroke="#15803d" stroke-width="2.6"/>
-        <ellipse cx="24" cy="26" rx="8" ry="4.5" fill="#22c55e" transform="rotate(20 24 26)"/>
-      </svg>
-    </div>
-    <!-- Split-leaf Monstera bottom right -->
-    <div class="fg-item" style="bottom: 0; right: 10px; width: 56px; height: 50px; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));">
-      <svg viewBox="0 0 56 50" fill="none">
-        <path d="M12,50 C12,25 35,10 46,14 C52,24 50,42 46,50 Z" fill="#15803d"/>
-        <line x1="12" y1="50" x2="46" y2="14" stroke="#4ade80" stroke-width="1.8"/>
-      </svg>
-    </div>
-    <!-- Floating jungle spores -->
-    <div class="fg-item" style="top: 35%; right: 26%; animation: fireflyPulse 3.8s ease-in-out infinite; font-size: 14px;">✨</div>
-  `,
-  // 6: Volcano (Molten Basalt Lava Crags, Rising Embers & Glowing Ash)
-  `
-    <div class="fg-item" style="bottom: 0; left: 0; right: 0; height: 28px; opacity: 0.95;">
-      <svg viewBox="0 0 400 28" preserveAspectRatio="none" style="width:100%;height:100%;">
-        <polygon points="0,28 0,16 60,22 130,12 210,24 290,14 360,20 400,10 400,28" fill="#180404"/>
-        <path d="M0,22 Q80,14 160,20 Q270,12 400,18" stroke="#ef4444" stroke-width="2.5" fill="none" opacity="0.95"/>
-        <circle cx="130" cy="18" r="3.5" fill="#ff7849" filter="drop-shadow(0 0 6px #ff4500)"/>
-        <circle cx="290" cy="20" r="3" fill="#ffb703" filter="drop-shadow(0 0 6px #ff4500)"/>
-      </svg>
-    </div>
-    <div class="fg-item" style="bottom: 18px; left: 22%; animation: fgEmberRise 3.5s ease-in-out infinite; font-size: 15px;">🔥</div>
-    <div class="fg-item" style="bottom: 16px; right: 26%; animation: fgEmberRise 4.2s ease-in-out 1.2s infinite; font-size: 13px;">✨</div>
-    <div class="fg-item" style="bottom: 22px; left: 52%; animation: fgEmberRise 4.8s ease-in-out 2.4s infinite; font-size: 14px;">💥</div>
-  `,
-  // 7: Night (Hanging Amber Lantern with Candle Glow, Pine Boughs & Pulsing Fireflies)
-  `
-    <div class="fg-item" style="top: 0; right: 18px; width: 38px; height: 60px; opacity: 0.95; filter: drop-shadow(0 0 12px rgba(245,158,11,0.6));">
-      <svg viewBox="0 0 38 60" fill="none">
-        <line x1="19" y1="0" x2="19" y2="22" stroke="#64748b" stroke-width="1.8"/>
-        <rect x="9" y="22" width="20" height="26" rx="4" fill="#fbbf24" stroke="#d97706" stroke-width="2"/>
-        <ellipse cx="19" cy="35" rx="4.5" ry="6" fill="#fef08a"/>
-        <circle cx="19" cy="35" r="2" fill="#ffffff"/>
-      </svg>
-    </div>
-    <!-- Pine branch top left -->
-    <div class="fg-item" style="top: 0; left: 10px; width: 48px; height: 42px; opacity: 0.8;">
-      <svg viewBox="0 0 48 42" fill="none">
-        <path d="M0,8 Q24,14 46,18" stroke="#334155" stroke-width="2"/>
-        <polygon points="12,11 8,24 16,24" fill="#1e293b"/>
-        <polygon points="24,14 20,28 28,28" fill="#1e293b"/>
-        <polygon points="36,17 32,32 40,32" fill="#1e293b"/>
-      </svg>
-    </div>
-    <!-- Floating pulsing fireflies -->
-    <div class="fg-item" style="top: 40%; left: 18%; animation: fireflyPulse 2.8s ease-in-out infinite; font-size: 14px;">✨</div>
-    <div class="fg-item" style="top: 58%; right: 22%; animation: fireflyPulse 3.5s ease-in-out 1.2s infinite; font-size: 12px;">🌟</div>
-    <div class="fg-item" style="top: 26%; right: 42%; animation: fireflyPulse 3.2s ease-in-out 2s infinite; font-size: 13px;">✨</div>
-  `,
-  // 8: Neon (Cyberpunk Circuit Traces & Floating Holographic Diamond)
-  `
-    <div class="fg-item" style="top: 8px; left: 8px; width: 50px; height: 50px; opacity: 0.85;">
-      <svg viewBox="0 0 50 50" fill="none">
-        <path d="M0,15 L28,15 L38,25 L38,50" stroke="#2ef0c6" stroke-width="2.4" filter="drop-shadow(0 0 4px #2ef0c6)"/>
-        <circle cx="38" cy="46" r="3" fill="#ff2a85" filter="drop-shadow(0 0 6px #ff2a85)"/>
-        <circle cx="28" cy="15" r="2.5" fill="#00ffff"/>
-      </svg>
-    </div>
-    <!-- Floating Hologram Diamond Prism -->
-    <div class="fg-item" style="top: 35%; right: 12%; animation: fgFloatSway 4s ease-in-out infinite alternate; opacity: 0.85;">
-      <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
-        <polygon points="13,2 24,13 13,24 2,13" stroke="#ff2a85" stroke-width="2" fill="rgba(255,42,133,0.18)" filter="drop-shadow(0 0 8px #ff2a85)"/>
-        <circle cx="13" cy="13" r="2.5" fill="#2ef0c6"/>
-      </svg>
-    </div>
-  `,
-  // 9: Galaxy (Saturn-like Ringed Planet, Space Satellite & Cosmic Shooting Star)
-  `
-    <!-- Detailed Saturn Planet Top Right -->
-    <div class="fg-item" style="top: 14px; right: 14px; width: 54px; height: 38px; opacity: 0.85; filter: drop-shadow(0 0 10px rgba(255,209,102,0.5));">
-      <svg viewBox="0 0 54 38" fill="none">
-        <circle cx="27" cy="19" r="10" fill="#ffd166"/>
-        <ellipse cx="27" cy="19" rx="24" ry="6" stroke="#f59e0b" stroke-width="2.5" transform="rotate(-20 27 19)"/>
-        <ellipse cx="27" cy="19" rx="21" ry="4.5" stroke="#fef08a" stroke-width="1.2" transform="rotate(-20 27 19)"/>
-      </svg>
-    </div>
-    <!-- Orbiting Satellite -->
-    <div class="fg-item" style="top: 42%; left: 12%; animation: fgFloatSway 5s ease-in-out infinite alternate; opacity: 0.8;">
-      <svg width="28" height="24" viewBox="0 0 28 24" fill="none">
-        <rect x="11" y="9" width="6" height="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
-        <line x1="3" y1="12" x2="11" y2="12" stroke="#38bdf8" stroke-width="2.5"/>
-        <line x1="17" y1="12" x2="25" y2="12" stroke="#38bdf8" stroke-width="2.5"/>
-        <circle cx="14" cy="9" r="1.5" fill="#ef4444"/>
-      </svg>
-    </div>
-    <!-- Shooting Star Spark -->
-    <div class="fg-item" style="top: 28%; right: 38%; animation: fireflyPulse 4s ease-in-out 1.5s infinite; font-size: 14px;">💫</div>
-  `,
-];
+// Per-chapter foreground HTML used to live here; every chapter now has a layered
+// scenery module (meadow-scenery.js, ocean-scenery.js, chapter-scenery.js). The
+// AI Studio originals are archived in archive/aistudio/foregrounds-v1.js.
+const CHAPTER_FOREGROUNDS = [];
 
 // Thematic Elemental Chapter Transitions: Dedicated scenic takeovers for every chapter
 const CHAPTER_TRANSITIONS = [
@@ -783,7 +504,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #2bb673 0%, #166534 100%);"></div>
       </div>
     `,
-    particles: ['🌸', '🍀', '🌼', '🍃', '🌸', '✨', '🍀', '🌸'],
+    particles: ['heart', 'leaf', 'sparkle', 'leaf', 'heart', 'sparkle', 'leaf', 'heart'],
     cardBorder: 'rgba(94, 226, 154, 0.55)',
     cardShadow: 'rgba(94, 226, 154, 0.35)',
     badgeColor: '#5ee29a',
@@ -812,7 +533,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #38bdf8 0%, #0284c7 50%, #0c4a6e 100%);"></div>
       </div>
     `,
-    particles: ['🫧', '🌊', '🐠', '🫧', '🐚', '🫧', '🐬', '🫧'],
+    particles: ['bubble', 'wave', 'bubble', 'bubble', 'wave', 'bubble', 'wave', 'bubble'],
     cardBorder: 'rgba(56, 189, 248, 0.55)',
     cardShadow: 'rgba(56, 189, 248, 0.35)',
     badgeColor: '#38bdf8',
@@ -843,7 +564,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #bae6fd 0%, #7dd3fc 40%, #0284c7 100%);"></div>
       </div>
     `,
-    particles: ['❄️', '🧊', '❄️', '✨', '🧊', '❄️', '💎', '❄️'],
+    particles: ['snow', 'gem', 'snow', 'sparkle', 'gem', 'snow', 'gem', 'snow'],
     cardBorder: 'rgba(186, 230, 253, 0.55)',
     cardShadow: 'rgba(186, 230, 253, 0.45)',
     badgeColor: '#bae6fd',
@@ -875,7 +596,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #c2410c 0%, #9a3412 50%, #431407 100%);"></div>
       </div>
     `,
-    particles: ['🪨', '🏜️', '🌵', '🪨', '✨', '🏜️', '🌵', '🪨'],
+    particles: ['rock', 'sun', 'rock', 'rock', 'sparkle', 'sun', 'rock', 'rock'],
     cardBorder: 'rgba(251, 146, 60, 0.55)',
     cardShadow: 'rgba(234, 88, 12, 0.45)',
     badgeColor: '#fb923c',
@@ -908,7 +629,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #f472b6 0%, #db2777 40%, #9d174d 100%);"></div>
       </div>
     `,
-    particles: ['🍬', '🍭', '🍫', '💖', '🍬', '🍭', '✨', '💖'],
+    particles: ['candy', 'candy', 'heart', 'heart', 'candy', 'candy', 'sparkle', 'heart'],
     cardBorder: 'rgba(244, 114, 182, 0.55)',
     cardShadow: 'rgba(244, 114, 182, 0.45)',
     badgeColor: '#f472b6',
@@ -939,7 +660,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #4ade80 0%, #22c55e 40%, #15803d 100%);"></div>
       </div>
     `,
-    particles: ['🌿', '🌴', '🍃', '🌱', '🌿', '🍃', '🦜', '🌿'],
+    particles: ['leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'leaf', 'sparkle', 'leaf'],
     cardBorder: 'rgba(74, 222, 128, 0.55)',
     cardShadow: 'rgba(74, 222, 128, 0.40)',
     badgeColor: '#4ade80',
@@ -970,7 +691,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #ef4444 0%, #dc2626 35%, #991b1b 100%);"></div>
       </div>
     `,
-    particles: ['🔥', '🌋', '💥', '🔥', '✨', '🔥', '💥', '🔥'],
+    particles: ['flame', 'flame', 'sparkle', 'flame', 'sparkle', 'flame', 'sparkle', 'flame'],
     cardBorder: 'rgba(239, 68, 68, 0.55)',
     cardShadow: 'rgba(239, 68, 68, 0.45)',
     badgeColor: '#fca5a5',
@@ -1002,7 +723,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #818cf8 0%, #6366f1 40%, #4338ca 100%);"></div>
       </div>
     `,
-    particles: ['✨', '⭐', '🌙', '💫', '✨', '⭐', '🌙', '✨'],
+    particles: ['sparkle', 'star', 'moon', 'sparkle', 'sparkle', 'star', 'moon', 'sparkle'],
     cardBorder: 'rgba(129, 140, 248, 0.55)',
     cardShadow: 'rgba(129, 140, 248, 0.40)',
     badgeColor: '#a5b4fc',
@@ -1031,7 +752,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #2ef0c6 0%, #00ffff 35%, #059669 100%);"></div>
       </div>
     `,
-    particles: ['⚡', '💎', '✨', '⚡', '💠', '⚡', '💎', '⚡'],
+    particles: ['bolt', 'gem', 'sparkle', 'bolt', 'gem', 'bolt', 'gem', 'bolt'],
     cardBorder: 'rgba(46, 240, 198, 0.55)',
     cardShadow: 'rgba(46, 240, 198, 0.45)',
     badgeColor: '#2ef0c6',
@@ -1060,7 +781,7 @@ const CHAPTER_TRANSITIONS = [
         <div class="stage-fill" style="background:linear-gradient(180deg, #ffd166 0%, #f59e0b 35%, #7e22ce 100%);"></div>
       </div>
     `,
-    particles: ['🪐', '🌌', '⭐', '🚀', '✨', '🪐', '💫', '🌌'],
+    particles: ['planet', 'star', 'star', 'sparkle', 'sparkle', 'planet', 'sparkle', 'star'],
     cardBorder: 'rgba(255, 209, 102, 0.55)',
     cardShadow: 'rgba(255, 209, 102, 0.45)',
     badgeColor: '#fef08a',
@@ -1079,10 +800,10 @@ export function playChapterWaveTransition(toChapter, onDone) {
   }
 
   // Sound & Haptics fanfare matching chapter atmosphere
-  if (toChapter === 2) { Sound.ice?.(); Sound.milestone(); }
-  else if (toChapter === 6) { Sound.boom?.(); Sound.milestone(); }
-  else if (toChapter === 1) { Sound.portal?.(); Sound.milestone(); }
-  else { Sound.unlockAll?.(); Sound.milestone(); }
+  if (toChapter === 2) { Sound.ice && Sound.ice(); Sound.milestone(); }
+  else if (toChapter === 6) { Sound.boom && Sound.boom(); Sound.milestone(); }
+  else if (toChapter === 1) { Sound.portal && Sound.portal(); Sound.milestone(); }
+  else { Sound.unlockAll && Sound.unlockAll(); Sound.milestone(); }
   Haptics.win();
 
   // Retrieve dedicated thematic configuration
@@ -1096,20 +817,24 @@ export function playChapterWaveTransition(toChapter, onDone) {
   const stageEl = $('transition-stage');
   if (stageEl) stageEl.innerHTML = cfg.stageHtml;
 
-  // Populate floating thematic particles
+  // Populate floating thematic particles. Each motion positions them differently
+  // (rise from the bottom, fall from the top, blow across, twinkle in place).
+  const MOTIONS = ['rise', 'wave', 'freeze', 'dust', 'bounce', 'curtain', 'erupt', 'dusk', 'glitch', 'warp'];
+  const motion = MOTIONS[toChapter] || 'rise';
   const partCont = $('transition-particles');
   if (partCont) {
     partCont.innerHTML = cfg.particles.map((char, i) => {
       const left = 7 + i * 11 + (i % 3) * 3;
       const delay = (i * 0.16).toFixed(2);
       const size = 20 + (i % 3) * 6;
-      return `<span class="sweep-elem" style="left:${left}%;animation-delay:${delay}s;font-size:${size}px;">${char}</span>`;
+      const row = i % 7;
+      return `<span class="sweep-elem" style="left:${left}%;--p-row:${row};animation-delay:${delay}s;font-size:${size}px;">${ic(char, 'fx-ic')}</span>`;
     }).join('');
   }
 
   // Populate chapter info card
-  const iconMap = ['🌿', '🌊', '❄️', '🏜️', '🍭', '🌴', '🌋', '🌙', '⚡', '🌌'];
-  const icon = iconMap[toChapter] || '✨';
+  const iconMap = ['leaf', 'wave', 'snow', 'sun', 'candy', 'leaf', 'flame', 'moon', 'bolt', 'planet'];
+  const icon = iconMap[toChapter] || 'sparkle';
   const badgeEl = $('wave-card-badge');
   if (badgeEl) {
     const prevChapterCompleted = toChapter > 0 && Save.unlocked() > toChapter * LEVELS_PER_CHAPTER;
@@ -1123,11 +848,9 @@ export function playChapterWaveTransition(toChapter, onDone) {
     badgeEl.style.borderColor = cfg.cardBorder;
   }
   const iconEl = $('wave-card-icon');
-  if (iconEl) iconEl.textContent = icon;
+  if (iconEl) iconEl.innerHTML = ic(icon);
   const haloEl = $('wave-card-halo');
   if (haloEl) haloEl.style.background = `radial-gradient(circle, ${cfg.cardShadow} 0%, transparent 70%)`;
-  const titleEl = $('wave-card-title');
-  if (titleEl) titleEl.textContent = `Chapter ${toChapter + 1}: ${ch.name}`;
   const subEl = $('wave-card-sub');
   if (subEl) subEl.textContent = `${ch.mech ? ch.mech.title : 'New Area'} · ${ch.intro || 'New mechanics unlocked'}`;
 
@@ -1144,9 +867,12 @@ export function playChapterWaveTransition(toChapter, onDone) {
   ];
   themeClassList.forEach(cls => overlay.classList.remove(cls));
   overlay.classList.add(themeClassList[toChapter] || 'theme-meadow');
+  MOTIONS.forEach(m => overlay.classList.remove('motion-' + m));
+  overlay.classList.add('motion-' + motion);
 
-  // Start stage surge upwards
-  overlay.classList.remove('hidden', 'receding', 'peaking');
+  // Show the overlay in its hidden pose, reflow, then start the entrance
+  overlay.classList.remove('hidden', 'receding', 'peaking', 'surging');
+  void overlay.offsetWidth;
   overlay.classList.add('surging');
 
   // Mark chapter intro as seen
@@ -1177,7 +903,7 @@ export function playChapterWaveTransition(toChapter, onDone) {
     clearTimeout(t2);
     clearTimeout(waveTransitionTimer);
     finishTransition();
-    Sound.unlockAll?.();
+    Sound.unlockAll && Sound.unlockAll();
     overlay.classList.add('skipping');
     setTimeout(() => {
       overlay.classList.add('hidden');
@@ -1193,15 +919,15 @@ export function playChapterWaveTransition(toChapter, onDone) {
     overlay.classList.remove('surging');
     overlay.classList.add('peaking');
     finishTransition();
-  }, 750);
+  }, 850);
 
   // Stage recedes smoothly to unveil the new level
   t2 = setTimeout(() => {
     if (isSkipping) return;
     overlay.classList.remove('peaking');
     overlay.classList.add('receding');
-    Sound.unlockAll?.();
-  }, 1650);
+    Sound.unlockAll && Sound.unlockAll();
+  }, 1950);
 
   // Fully hide overlay after receding
   waveTransitionTimer = setTimeout(() => {
@@ -1209,7 +935,7 @@ export function playChapterWaveTransition(toChapter, onDone) {
     overlay.classList.add('hidden');
     overlay.classList.remove('surging', 'peaking', 'receding');
     overlay.onclick = null;
-  }, 2350);
+  }, 3050);
 }
 
 // Backwards-compatible aliases
@@ -1242,7 +968,7 @@ function renderThemes() {
     let tag;
     if (active) tag = `<span class="theme-price active">${ic('check')} In use</span>`;
     else if (owned) tag = `<span class="theme-price owned">${t.price ? 'Use' : 'Free · Use'}</span>`;
-    else if (armedTheme === t.id) tag = `<span class="theme-price confirm">Tap to buy ${ic('coin')}${t.price}</span>`;
+    else if (armedTheme === t.id) tag = `<span class="theme-price confirm">Buy now ${ic('coin')}${t.price}</span>`;
     else if (s.coins < t.price) tag = `<span class="theme-price poor">${ic('lock')} ${ic('coin')}${t.price}</span>`;
     else tag = `<span class="theme-price">${ic('unlock')} Buy ${ic('coin')}${t.price}</span>`;
     return `<button class="theme-card${active ? ' active' : ''}${owned ? '' : ' locked'}" data-theme="${t.id}" style="--tp-1:${t.preview[0]};--tp-2:${t.preview[1]};--tp-bg:${t.preview[2]};--tp-chev:${t.chev};--tp-accent:${t.vars['--accent']};--tp-card-border:${t.cardBorder || '#ffd166'}">
@@ -1380,7 +1106,7 @@ function renderCosmetics() {
     const isEquipped = tState.active === t.id;
     let btnHtml;
     if (isEquipped) {
-      btnHtml = `<button class="btn btn-primary cosmetic-action-btn" disabled>Equipped ✓</button>`;
+      btnHtml = `<button class="btn btn-primary cosmetic-action-btn" disabled>Equipped ${ic('check')}</button>`;
     } else if (isUnlocked) {
       btnHtml = `<button class="btn btn-accent cosmetic-action-btn" data-equip-trail="${t.id}">Equip</button>`;
     } else {
@@ -1422,9 +1148,9 @@ function renderCosmetics() {
 
 // ---------- Star Vault Milestones ----------
 const STAR_VAULT_TIERS = [
-  { stars: 15, unlockPowerup: 'hammer', hammer: 2, coins: 100, label: 'Unlock 🔨 Hammer + 2 Charges + 100 Coins' },
-  { stars: 35, unlockPowerup: 'swapper', swapper: 2, coins: 150, label: 'Unlock 🔄 Rotate + 2 Charges + 150 Coins' },
-  { stars: 60, unlockPowerup: 'ghost', ghost: 2, coins: 200, label: 'Unlock 👻 Ghost + 2 Charges + 200 Coins' },
+  { stars: 15, unlockPowerup: 'hammer', hammer: 2, coins: 100, label: `Unlock ${ic('hammer')} Hammer + 2 Charges + 100 Coins` },
+  { stars: 35, unlockPowerup: 'swapper', swapper: 2, coins: 150, label: `Unlock ${ic('rotate')} Rotate + 2 Charges + 150 Coins` },
+  { stars: 60, unlockPowerup: 'ghost', ghost: 2, coins: 200, label: `Unlock ${ic('ghost')} Ghost + 2 Charges + 200 Coins` },
   { stars: 100, coins: 300, hammer: 2, swapper: 2, ghost: 2, label: '300 Coins + 2 of Each Power-up' },
   { stars: 150, coins: 500, trail: 'starlight', label: '500 Coins + "Starlight Dust" Trail' },
   { stars: 220, coins: 700, trail: 'sakura', label: '700 Coins + "Sakura Petals" Trail' },
@@ -1449,7 +1175,7 @@ function openStarVault() {
           </div>
         </div>
         <button class="btn ${canClaim ? 'btn-primary' : 'btn-ghost'} vault-btn" data-vault="${t.stars}" ${!canClaim ? 'disabled' : ''}>
-          ${isClaimed ? 'Claimed ✓' : canClaim ? 'Claim' : `${t.stars - totalStars} to go`}
+          ${isClaimed ? `Claimed ${ic('check')}` : canClaim ? 'Claim' : `${t.stars - totalStars} to go`}
         </button>
       </div>
     `;
@@ -1469,6 +1195,7 @@ function openStarVault() {
         renderHome();
         renderPowerupDock();
         openStarVault();
+        if (tier.unlockPowerup) showPowerupGuide(tier.unlockPowerup);
       }
     };
   });
@@ -1490,8 +1217,8 @@ function openPowerupBuyModal(type) {
     swapper: 'Rotates any chosen arrow 90° clockwise to create an open exit trajectory.',
     ghost: 'Phases any chosen arrow directly through blockers and obstacles to fly free.',
   };
-  const icons = { hammer: '🔨', swapper: '🔄', ghost: '👻' };
-  $('pu-modal-icon').textContent = icons[type];
+  const icons = { hammer: 'hammer', swapper: 'rotate', ghost: 'ghost' };
+  $('pu-modal-icon').innerHTML = ic(icons[type]);
   $('pu-modal-title').textContent = titles[type];
   $('pu-modal-desc').textContent = descs[type];
   $('pu-modal-price').textContent = price;
@@ -1653,11 +1380,11 @@ $('home-coins').addEventListener('click', () => { Sound.tap(); toast(`${ic('coin
 // ---------- 7-day escalating daily login reward ----------
 const STREAK_LADDER = [
   { coins: 50, label: '50 Coins' },
-  { coins: 75, ghost: 1, label: '75 Coins + 1 👻' },
-  { coins: 100, swapper: 1, label: '100 Coins + 1 🔄' },
-  { coins: 130, hammer: 1, label: '130 Coins + 1 🔨' },
+  { coins: 75, ghost: 1, label: `75 Coins + 1 ${ic('ghost')}` },
+  { coins: 100, swapper: 1, label: `100 Coins + 1 ${ic('rotate')}` },
+  { coins: 130, hammer: 1, label: `130 Coins + 1 ${ic('hammer')}` },
   { coins: 160, hammer: 1, swapper: 1, ghost: 1, label: '160 Coins + Tool Bundle' },
-  { coins: 220, hammer: 2, label: '220 Coins + 2 🔨' },
+  { coins: 220, hammer: 2, label: `220 Coins + 2 ${ic('hammer')}` },
   { coins: 400, hammer: 2, swapper: 2, ghost: 2, label: '400 Coins + Grandmaster Pack' },
 ];
 
@@ -1679,7 +1406,7 @@ function showReward() {
     <div class="rd${i < dayIx ? ' past' : i === dayIx ? ' today' : ''}" style="animation-delay:${80 + i * 60}ms">
       <span>Day ${i + 1}</span>
       ${ic('coin')}<b>${r.coins}</b>
-      <small style="font-size:10px;opacity:0.9;display:block;margin-top:2px;">${r.hammer ? '🔨' : ''}${r.swapper ? '🔄' : ''}${r.ghost ? '👻' : ''}</small>
+      <small style="font-size:10px;opacity:0.9;display:block;margin-top:2px;">${r.hammer ? ic('hammer') : ''}${r.swapper ? ic('rotate') : ''}${r.ghost ? ic('ghost') : ''}</small>
     </div>
   `).join('');
   $('reward-amt').textContent = reward.coins;
@@ -1787,7 +1514,32 @@ function renderSettings() {
   $('set-sound').classList.toggle('on', Sound.isEnabled());
   $('set-music').classList.toggle('on', Music.isEnabled());
   $('set-haptics').classList.toggle('on', Save.get().haptics !== false);
+  $('set-fx')?.classList.toggle('on', fxMode() === 'full');
 }
+// Background effects: 'full' or 'lite' (fewer particles, no grid/pillars). Defaults to lite on weak phones.
+function fxMode() {
+  const s = Save.get();
+  if (s.fx === 'full' || s.fx === 'lite') return s.fx;
+  const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
+  return weak ? 'lite' : 'full';
+}
+function applyFx() { document.body.classList.toggle('fx-lite', fxMode() === 'lite'); }
+applyFx();
+$('set-fx')?.addEventListener('click', () => { const s = Save.get(); s.fx = fxMode() === 'full' ? 'lite' : 'full'; Save.commit(); Sound.tap(); applyFx(); renderSettings(); });
+// Hidden tester mode: 7 taps on the Settings title within 3 seconds.
+let testerTaps = 0, testerTapAt = 0;
+function unlockEverythingForTesting() {
+  Save.devUnlockAll({ themes: THEMES.map(t => t.id), trails: TRAILS.map(t => t.id), total: TOTAL_LEVELS });
+  renderCoins(); renderHome(); renderPowerupDock();
+  toast(`${ic('unlock')} Tester mode: 10,000 coins, all themes, trails, power-ups and levels unlocked`, true);
+  Sound.unlockAll(); Haptics.win();
+}
+document.querySelector('#settings h2')?.addEventListener('click', () => {
+  const now = Date.now();
+  testerTaps = now - testerTapAt < 3000 ? testerTaps + 1 : 1;
+  testerTapAt = now;
+  if (testerTaps >= 7) { testerTaps = 0; unlockEverythingForTesting(); closeOverlay('settings'); }
+});
 function openSettings() {
   Sound.unlock(); Sound.tap();
   renderSettings();
@@ -1831,178 +1583,6 @@ $('set-reset').addEventListener('click', () => {
   show('home');
 });
 
-// ---------- ad diagnostics ----------
-function renderAdDiag() {
-  const diag = Ads.getDiagnostics();
-  const isOnline = Network.isOnline();
-
-  $('diag-platform').textContent = diag.isNative ? 'Android (Native)' : 'Web Browser';
-  $('diag-sdk').textContent = diag.initialized ? 'Ready' : (diag.initError || (diag.isNative ? 'Pending' : 'Web Mock'));
-  $('diag-sdk').style.color = diag.initialized ? '#5ee29a' : (diag.initError ? '#ff8a8a' : 'inherit');
-  
-  $('diag-network').textContent = isOnline ? 'Online (Connected)' : 'Offline';
-  $('diag-network').style.color = isOnline ? '#5ee29a' : '#ffd166';
-
-  const modeLabels = { auto: 'Auto', test: 'Test Ads', live: 'Live Ads' };
-  $('diag-mode').textContent = `${modeLabels[diag.adMode] || 'Auto'}${diag.isTestMode ? ' [Test]' : ' [Live]'}`;
-  $('diag-mode').style.color = diag.isTestMode ? '#ffd166' : '#5ee29a';
-
-  ['auto', 'test', 'live'].forEach(m => {
-    const btn = $(`diag-mode-${m}`);
-    if (btn) btn.classList.toggle('active', diag.adMode === m);
-  });
-
-  const descs = {
-    auto: 'Auto mode uses Google Sample Ads on emulators & registered test devices to protect your account against invalid traffic.',
-    test: 'Forces official Google Sample Ads on all devices (Guaranteed 100% ad fill rate for testing).',
-    live: 'Requests live production AdMob ad units. Requires approved AdMob account & verified inventory.',
-  };
-  $('diag-mode-desc').textContent = descs[diag.adMode] || descs.auto;
-
-  const bStatus = $('diag-banner-status');
-  const bErr = $('diag-banner-error');
-  if (diag.bannerVisible) {
-    bStatus.textContent = 'Visible on screen';
-    bStatus.className = 'dur-status ok';
-  } else if (diag.bannerState === 'loading') {
-    bStatus.textContent = 'Loading...';
-    bStatus.className = 'dur-status';
-  } else if (diag.bannerState === 'failed') {
-    bStatus.textContent = 'Failed to load';
-    bStatus.className = 'dur-status err';
-  } else {
-    bStatus.textContent = diag.nativeReady ? 'Ready to show' : 'Idle';
-    bStatus.className = 'dur-status';
-  }
-  if (diag.bannerError) {
-    bErr.textContent = `Banner error: ${diag.bannerError}`;
-    bErr.classList.remove('hidden');
-  } else {
-    bErr.classList.add('hidden');
-  }
-
-  const iStatus = $('diag-interstitial-status');
-  const iErr = $('diag-interstitial-error');
-  if (diag.interstitialLoaded) {
-    iStatus.textContent = 'Preloaded & Ready';
-    iStatus.className = 'dur-status ok';
-  } else if (diag.interstitialState === 'loading') {
-    iStatus.textContent = 'Preloading...';
-    iStatus.className = 'dur-status';
-  } else if (diag.interstitialState === 'failed') {
-    iStatus.textContent = 'Preload failed';
-    iStatus.className = 'dur-status err';
-  } else {
-    iStatus.textContent = 'Not preloaded';
-    iStatus.className = 'dur-status';
-  }
-  if (diag.interstitialError) {
-    iErr.textContent = `Interstitial error: ${diag.interstitialError}`;
-    iErr.classList.remove('hidden');
-  } else {
-    iErr.classList.add('hidden');
-  }
-
-  const rStatus = $('diag-rewarded-status');
-  const rErr = $('diag-rewarded-error');
-  if (diag.rewardedLoaded) {
-    rStatus.textContent = 'Preloaded & Ready';
-    rStatus.className = 'dur-status ok';
-  } else if (diag.rewardedState === 'loading') {
-    rStatus.textContent = 'Preloading...';
-    rStatus.className = 'dur-status';
-  } else if (diag.rewardedState === 'failed') {
-    rStatus.textContent = 'Preload failed';
-    rStatus.className = 'dur-status err';
-  } else {
-    rStatus.textContent = 'Not preloaded';
-    rStatus.className = 'dur-status';
-  }
-  if (diag.rewardedError) {
-    rErr.textContent = `Rewarded error: ${diag.rewardedError}`;
-    rErr.classList.remove('hidden');
-  } else {
-    rErr.classList.add('hidden');
-  }
-
-  const devList = $('diag-device-list');
-  if (!diag.testDevices.length) {
-    devList.innerHTML = `<div style="font-size:11px;color:var(--muted);padding:4px 0;">No test devices registered yet.</div>`;
-  } else {
-    devList.innerHTML = diag.testDevices.map(id => `
-      <div class="diag-dev-chip">
-        <span>${id}</span>
-        <button class="diag-dev-del" data-del="${id}" aria-label="Remove device">✕</button>
-      </div>
-    `).join('');
-    devList.querySelectorAll('.diag-dev-del').forEach(btn => {
-      btn.addEventListener('click', () => {
-        Ads.removeTestDevice(btn.dataset.del);
-        renderAdDiag();
-        toast('Test device removed');
-      });
-    });
-  }
-}
-
-function openAdDiag() {
-  Sound.unlock(); Sound.tap();
-  renderAdDiag();
-  openOverlay('ad-diag');
-}
-
-$('set-ads').addEventListener('click', openAdDiag);
-$('ad-diag-close').addEventListener('click', () => { Sound.tap(); closeOverlay('ad-diag'); });
-
-document.querySelectorAll('.diag-mode-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    Sound.tap();
-    Ads.setAdMode(btn.dataset.mode);
-    renderAdDiag();
-    toast(`Ad mode: ${btn.textContent.trim()}`);
-  });
-});
-
-$('diag-device-add').addEventListener('click', () => {
-  Sound.tap();
-  const input = $('diag-device-input');
-  const val = (input.value || '').trim();
-  if (!val) { toast('Please enter a test device ID'); return; }
-  Ads.addTestDevice(val);
-  input.value = '';
-  renderAdDiag();
-  toast('Test device registered! Reinitializing...');
-});
-
-$('diag-test-banner').addEventListener('click', async () => {
-  Sound.tap();
-  toast('Requesting banner...');
-  await Ads.showBanner();
-  renderAdDiag();
-});
-
-$('diag-test-interstitial').addEventListener('click', async () => {
-  Sound.tap();
-  toast('Triggering interstitial...');
-  await Ads.interstitial();
-  renderAdDiag();
-});
-
-$('diag-test-rewarded').addEventListener('click', async () => {
-  Sound.tap();
-  toast('Triggering rewarded ad...');
-  const ok = await Ads.rewarded();
-  renderAdDiag();
-  toast(ok ? 'Rewarded ad completed!' : 'Rewarded ad dismissed');
-});
-
-$('diag-refresh-btn').addEventListener('click', async () => {
-  Sound.tap();
-  toast('Reinitializing AdMob SDK...');
-  await Ads.init();
-  renderAdDiag();
-  toast('Ad diagnostics refreshed');
-});
 // Pause music when the app goes to the background.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { Music.stop(); return; }
@@ -2028,7 +1608,8 @@ function renderLevels() {
     const stars = Save.starsFor(lvl);
     const el = document.createElement('button');
     el.className = 'lvl' + (stars ? ' done' : '') + (lvl === unlocked ? ' current' : '') + (lvl > unlocked ? ' locked' : '');
-    el.innerHTML = `<span>${lvl > unlocked ? ic('lock', 'lock') : lvl}</span><span class="s">${starRow(stars)}</span>`;
+    const fl = levelFlavour(lvl);
+    el.innerHTML = `<span>${lvl > unlocked ? ic('lock', 'lock') : lvl}</span><span class="s">${starRow(stars)}</span>${fl && lvl <= unlocked ? `<i class="lvl-fl" title="${fl.name}">${ic(fl.icon)}</i>` : ''}`;
     if (lvl <= unlocked) el.addEventListener('click', () => { Sound.tap(); startLevel(lvl); });
     el.style.animationDelay = `${i * 22}ms`;
     grid.appendChild(el);
@@ -2063,7 +1644,6 @@ let comboTimer = null, toastTimer = null;
 const board = new Board($('board'), {
   onTap(r) {
     if (game.over) return;
-    hideObstacleBanner();
     const now = performance.now();
     if (r.type === 'fly') {
       if (r.bonusTaps > 0) {
@@ -2079,7 +1659,7 @@ const board = new Board($('board'), {
       board.float(r.idx, r.bossCore ? `CORE +${pts}` : r.key ? `KEY +${pts}` : `+${pts}`, r.free ? '#a8ff6b' : (game.combo >= 3 ? '#ffd166' : '#ffffff'));
       Sound.fly(game.combo);
       if (r.free) Sound.link();
-      Haptics.clear({ combo: game.combo, isKey: !!r.key, isFree: !!r.free });
+      if (r.bomb) Haptics.boom(); else Haptics.clear({ combo: game.combo, isKey: !!r.key, isFree: !!r.free });
       if (game.combo >= 2 && !r.free) showCombo(game.combo);
       if (!r.free) spendMove();
       renderScore();
@@ -2145,7 +1725,10 @@ const board = new Board($('board'), {
       renderPowerupDock();
       Sound.buy();
       Haptics.clear({ combo: 3 });
-      toast(`${type === 'hammer' ? '🔨 Shattered' : type === 'swapper' ? '🔄 Rotated' : '👻 Phased'}!`);
+      toast(`${type === 'hammer' ? `${ic('hammer')} Shattered` : type === 'swapper' ? `${ic('rotate')} Rotated` : `${ic('ghost')} Phased`}!`);
+      // a hammered bonus arrow still refunds its taps; hammering the last arrow wins the level
+      if (type === 'hammer' && board.hammeredBonus) { game.moves += board.hammeredBonus; board.hammeredBonus = 0; renderMoves(); }
+      if (type === 'hammer' && board.remaining() === 0 && !game.over) { const id = game.id; board.locked = true; setTimeout(() => { if (game.id === id && !game.over) win(); }, 450); }
     }
   },
 });
@@ -2158,7 +1741,7 @@ function renderPowerupDock() {
     const btn = $(`pu-${t}`);
     if (countEl) {
       if (!isUnlocked) {
-        countEl.textContent = '🔒';
+        countEl.innerHTML = ic('lock');
         countEl.className = 'pu-badge locked';
       } else {
         const c = pu[t] || 0;
@@ -2177,7 +1760,7 @@ function handlePowerupClick(type) {
   Sound.tap();
   if (!Save.isPowerupUnlocked(type)) {
     Sound.locked();
-    toast(`🔒 ${type.charAt(0).toUpperCase() + type.slice(1)} is locked! Earn stars to open the Star Vault.`);
+    toast(`${ic('lock')} ${type.charAt(0).toUpperCase() + type.slice(1)} is locked! Earn stars to open the Star Vault.`);
     openStarVault();
     return;
   }
@@ -2186,6 +1769,7 @@ function handlePowerupClick(type) {
     openPowerupBuyModal(type);
     return;
   }
+  if (!guideSeen('pu_' + type)) showPowerupGuide(type);   // first use: show the banner once, keep going
   board.setPowerupMode(type);
   renderPowerupDock();
   if (board.powerupMode) {
@@ -2282,98 +1866,146 @@ function toast(msg, long = false) {
   toastTimer = setTimeout(() => el.classList.remove('show'), long ? 2600 : 1600);
 }
 
-// ---------- obstacle tutorials (non-intrusive floating card) ----------
-const OBSTACLE_TUTORIALS = {
-  ice: {
-    icon: '❄️',
-    title: 'Frozen Arrow',
-    desc: 'Tap once to crack the ice coating, then tap again to let it fly.',
-  },
-  stone: {
-    icon: '🪨',
-    title: 'Stone Obstacle',
-    desc: 'Permanent obstacle blocks your arrows. Plan around it!',
-  },
-  bonus: {
-    icon: '🎯',
-    title: 'Bonus Tap Arrow',
-    desc: 'Arrows marked 1 or 2 give extra taps to your counter when cleared!',
-  },
-  lock: {
-    icon: '🗝️',
-    title: 'Key & Padlocks',
-    desc: 'Golden Key is blocked on all 4 sides. Free it to open all padlocks!',
-  },
-  spin: {
-    icon: '🔄',
-    title: 'Rotating Arrow',
-    desc: 'Arrows with a dashed circle rotate 90° clockwise each time tapped.',
-  },
-  fog: {
-    icon: '🌫️',
-    title: 'Hidden Fog',
-    desc: 'Shoot adjacent arrows to clear the fog and reveal hidden paths.',
-  },
-  bomb: {
-    icon: '💣',
-    title: 'Bomb Arrow',
-    desc: 'Clearing this arrow triggers a 3x3 blast that clears adjacent obstacles!',
-  },
-  portal: {
-    icon: '🌀',
-    title: 'Warp Portals',
-    desc: 'Arrows entering Portal A instantly emerge and fly out of Portal B!',
-  },
+// ---------- first-time guides (small coach-style banner with a "Got it" button, shown once) ----------
+// Keyed by mechanic or power-up. Seen flags live in the save (seenObstacles). The
+// board stays playable while the banner is up; the tutorial coach waits for "Got it".
+const GUIDES = {
+  bonus:  { kind: 'New arrow', icon: 'target', title: 'Bonus Arrow',
+            desc: 'A 1 or 2 badge refunds that many taps when the arrow flies. The budget already counts on it, so fire it before you run out.',
+            tip: 'From here on the tap budget is strict: exactly a perfect run, bonus refunds included.' },
+  ice:    { kind: 'New arrow', icon: 'snow', title: 'Frozen Arrow',
+            desc: 'Icy arrows need two taps: the first cracks the ice, the second fires the arrow.',
+            tip: 'Cracking ice costs a tap but is never a mistake. The budget already counts it.' },
+  stone:  { kind: 'New obstacle', icon: 'rock', title: 'Stone',
+            desc: 'Stones never move. An arrow pointing at a stone is stuck for good.',
+            tip: 'Clear around stones, or break one with the Hammer power-up.' },
+  boss:   { kind: 'Boss level', icon: 'crown', title: 'Boss Core',
+            desc: 'The crowned arrow is the boss core. It only flies once every other arrow is gone.',
+            tip: 'Beating a boss for the first time pays 100 coins and one charge of each power-up.' },
+  lock:   { kind: 'New arrow', icon: 'key', title: 'Key & Locks',
+            desc: 'Locked arrows cannot be tapped. Fire the golden key and every lock on the board opens.',
+            tip: 'The key starts boxed in. Dig it out first, then the locks are free taps.' },
+  spin:   { kind: 'New arrow', icon: 'rotate', title: 'Spinner',
+            desc: 'A spinner that is blocked turns a quarter turn clockwise instead of bouncing.',
+            tip: 'A turn costs a tap but not a star. Spin only when it opens a path.' },
+  bomb:   { kind: 'New arrow', icon: 'bomb', title: 'Bomb Arrow',
+            desc: 'When a bomb arrow flies it blasts the 3x3 around it: plain arrows are cleared, ice shatters, hidden arrows show, locks pop open, stones break.',
+            tip: 'Keys, cores and portals shrug it off. Arrows cleared by a blast cost no taps.' },
+  fog:    { kind: 'New arrow', icon: 'cloud', title: 'Hidden Arrow',
+            desc: 'Some arrows are hidden. Fire an arrow next to one to reveal which way it points.',
+            tip: 'Tapping a hidden arrow blind is a gamble. Reveal first.' },
+  portal: { kind: 'New obstacle', icon: 'portal', title: 'Warp Portals',
+            desc: 'An arrow that flies into a portal comes out of its twin and keeps going the same way.',
+            tip: 'Trace the whole path through the portal before you tap.' },
+  pu_hammer:  { kind: 'New power-up', icon: 'hammer', title: 'Hammer',
+            desc: 'Tap the Hammer, then tap any tile to shatter it: a stone, a locked arrow, anything in the way.',
+            tip: 'Charges come from the Star Vault, boss wins and the shop. One power-up per level.' },
+  pu_swapper: { kind: 'New power-up', icon: 'rotate', title: 'Rotate',
+            desc: 'Tap Rotate, then tap an arrow to turn it a quarter turn clockwise without spending a tap.',
+            tip: 'Turn an arrow towards an open edge to free it.' },
+  pu_ghost:   { kind: 'New power-up', icon: 'ghost', title: 'Ghost',
+            desc: 'Tap Ghost, then tap a blocked arrow. It phases through everything in its way and flies off.',
+            tip: 'Best saved for the arrow that is boxed in deepest.' },
 };
 
-let activeObsKey = null;
-function checkNewObstacleIntro(data) {
+const guideState = { key: null, onDone: null, hideTimer: null };
+
+function guideSeen(key) {
+  const s = Save.get();
+  return !!(s.seenObstacles && s.seenObstacles[key]);
+}
+function markGuideSeen(key) {
   const s = Save.get();
   if (!s.seenObstacles) s.seenObstacles = {};
-
-  let target = null;
-  if (data.iceCount > 0 && !s.seenObstacles.ice) target = 'ice';
-  else if (data.grid.some(c => c && c.kind === 2) && !s.seenObstacles.stone) target = 'stone';
-  else if (data.grid.some(c => c && (c.bonus || c.link)) && !s.seenObstacles.bonus) target = 'bonus';
-  else if (data.grid.some(c => c && c.key) && !s.seenObstacles.lock) target = 'lock';
-  else if (data.grid.some(c => c && c.spin) && !s.seenObstacles.spin) target = 'spin';
-  else if (data.grid.some(c => c && c.fog) && !s.seenObstacles.fog) target = 'fog';
-  else if (data.grid.some(c => c && c.bomb) && !s.seenObstacles.bomb) target = 'bomb';
-  else if (data.grid.some(c => c && c.kind === 3) && !s.seenObstacles.portal) target = 'portal';
-
-  const banner = $('obstacle-banner');
-  if (target && OBSTACLE_TUTORIALS[target] && banner) {
-    activeObsKey = target;
-    const info = OBSTACLE_TUTORIALS[target];
-    $('obs-icon').textContent = info.icon;
-    $('obs-title').textContent = info.title;
-    $('obs-desc').textContent = info.desc;
-    banner.classList.remove('hidden', 'fade-out');
-  } else {
-    hideObstacleBanner();
-  }
+  s.seenObstacles[key] = true;
+  Save.commit();
 }
 
-function hideObstacleBanner() {
-  const banner = $('obstacle-banner');
-  if (!banner || banner.classList.contains('hidden')) return;
-  if (activeObsKey) {
-    const s = Save.get();
-    if (!s.seenObstacles) s.seenObstacles = {};
-    s.seenObstacles[activeObsKey] = true;
-    Save.commit();
-    activeObsKey = null;
+// Show the guide for `key` once. onDone runs after "Got it" (or at once if it
+// was already seen or the guide markup is missing).
+function showGuide(key, onDone) {
+  const info = GUIDES[key];
+  const el = $('guide');
+  if (!info || !el || guideSeen(key)) { if (onDone) onDone(); return; }
+  if (guideState.key) {               // one at a time: queue behind the open one
+    const prev = guideState.onDone;
+    guideState.onDone = () => { if (prev) prev(); showGuide(key, onDone); };
+    return;
   }
-  banner.classList.add('fade-out');
-  setTimeout(() => banner.classList.add('hidden'), 250);
+  guideState.key = key;
+  guideState.onDone = onDone || null;
+  $('guide-icon').innerHTML = ic(info.icon);
+  $('guide-title').textContent = info.title;
+  $('guide-desc').textContent = info.desc;
+  clearTimeout(guideState.hideTimer);   // a queued guide must not be hidden by the previous one's close
+  // sit where the coach sits (top of the board) while playing; default top elsewhere (home, Star Vault)
+  const wrap = document.querySelector('#screen-game.active .board-wrap');
+  el.style.top = wrap ? Math.round(wrap.getBoundingClientRect().top + 2) + 'px' : '';
+  el.classList.remove('hidden', 'closing', 'show');
+  void el.offsetWidth;                // restart the slide-in
+  el.classList.add('show');
+  Sound.unlock && Sound.unlock();
 }
 
-const obsBtn = $('obs-got-it');
-if (obsBtn) {
-  obsBtn.addEventListener('click', () => {
-    Sound.tap();
-    hideObstacleBanner();
-  });
+function closeGuide() {
+  const el = $('guide');
+  if (!el || el.classList.contains('hidden') || !guideState.key) return;
+  markGuideSeen(guideState.key);
+  const done = guideState.onDone;
+  guideState.key = null;
+  guideState.onDone = null;
+  el.classList.add('closing');
+  el.classList.remove('show');
+  guideState.hideTimer = setTimeout(() => { el.classList.add('hidden'); el.classList.remove('closing'); }, 250);
+  if (done) done();
+}
+
+$('guide-got-it')?.addEventListener('click', () => { Sound.tap(); closeGuide(); });
+
+// Which mechanics in this level the player has not met yet, in teaching order.
+function newMechanicsIn(data) {
+  const has = f => data.grid.some(c => c && f(c));
+  const present = {
+    bonus: has(c => c.bonus || c.link),
+    ice: data.iceCount > 0 || has(c => c.ice),
+    stone: has(c => c.kind === 2),
+    boss: !!data.boss && has(c => c.bossCore),
+    lock: has(c => c.key || c.lock),
+    spin: has(c => c.spin),
+    bomb: has(c => c.bomb),
+    fog: has(c => c.fog),
+    portal: has(c => c.kind === 3),
+  };
+  return ['bonus', 'ice', 'stone', 'boss', 'lock', 'spin', 'bomb', 'fog', 'portal'].filter(k => present[k] && !guideSeen(k));
+}
+
+// At level start: new-mechanic guides first (one after another), then the
+// chapter card, then the tutorial coach.
+function runLevelIntros(data, ch) {
+  const id = game.id;
+  const keys = newMechanicsIn(data);
+  const next = () => {
+    if (game.id !== id) return;              // the level was restarted or left
+    const k = keys.shift();
+    if (k) { showGuide(k, next); return; }
+    const needsIntro = !game.daily && ch.mech && !Save.seenIntro(data.chapter);
+    if (needsIntro) showIntro(data.chapter, ch);
+    else startCoach();
+  };
+  next();
+}
+
+// Power-up guide: shown once when a power-up is unlocked or first tapped.
+function showPowerupGuide(type, onDone) {
+  // Power-up guides are informational: shown once, marked as seen right away,
+  // and the power-up works immediately (no need to tap "Got it" first).
+  const key = `pu_${type}`;
+  if (!guideSeen(key)) {
+    showGuide(key);
+    markGuideSeen(key);
+    setTimeout(() => { if (guideState.key === key) closeGuide(); }, 7000);
+  }
+  if (onDone) onDone();
 }
 
 function beginLevel(data, meta) {
@@ -2395,11 +2027,12 @@ function beginLevel(data, meta) {
   game.startedAt = Date.now();
   const ch = CHAPTERS[data.chapter];
   $('game-level-label').textContent = meta.title;
-  $('game-chapter-label').textContent = `${meta.subtitle} · ${data.w}×${data.h}`;
+  $('game-chapter-label').textContent = `${meta.subtitle}${data.flavour ? ' · ' + data.flavour.name : ''}${data.shape ? ' · ' + data.shape.name : ''} · ${data.w}×${data.h}`;
   applyChapterAtmosphere($('screen-game'), data.chapter, theme);
   $('overlay').classList.add('hidden');
   $('boss-victory')?.classList.add('hidden');
   $('intro').classList.add('hidden');
+  if ($('guide')) { $('guide').classList.add('hidden'); $('guide').classList.remove('show'); guideState.key = null; guideState.onDone = null; }
   $('confirm').classList.add('hidden');
   $('leave-confirm').classList.add('hidden');
   $('choice').classList.add('hidden');
@@ -2436,14 +2069,10 @@ function beginLevel(data, meta) {
   Music.start(moodFor(data.chapter));
   // level title banner
   $('banner-title').textContent = meta.title;
-  $('banner-sub').textContent = game.daily ? meta.subtitle : ch.name;
+  $('banner-sub').textContent = game.daily ? meta.subtitle : (data.flavour ? data.flavour.name : ch.name);
   const banner = $('level-banner');
   banner.classList.remove('show'); void banner.offsetWidth; banner.classList.add('show');
-  checkNewObstacleIntro(data);
-
-  const needsIntro = !game.daily && ch.mech && !Save.seenIntro(data.chapter);
-  if (needsIntro) showIntro(data.chapter, ch);
-  else startCoach();
+  runLevelIntros(data, ch);
 }
 
 function startLevel(level) {
@@ -2510,43 +2139,34 @@ function buildTutorial(level) {
     steps.push({ msg: 'No mistakes = 3 stars. Collect them all!', hl: 'hud-stars', until: () => true });
     steps.push({ msg: 'Go for it!', hideAfter: 1500 });
   } else if (level === 4) {
-    const frozenCell = () => {
-      for (let i = 0; i < board.grid.length; i++) {
-        if (board.grid[i] && board.grid[i].ice) return i;
-      }
-      return longestFree();
-    };
-    steps.push({
-      msg: 'Frozen arrow! Tap once to crack the ice coating.',
-      cell: frozenCell,
-      until: r => r.type === 'ice' || r.type === 'fly',
-    });
-    steps.push({
-      msg: 'Ice cracked! Clear arrows rapidly to build a combo.',
-      cell: longestFree,
-      until: () => game.combo >= 1,
-    });
+    steps.push({ msg: 'Clear arrows quickly one after another to build a combo.', cell: longestFree, until: () => game.combo >= 1 });
     steps.push({ msg: 'Combo! Keep the rhythm going.', hideAfter: 2000 });
   } else if (level === 5) {
-    steps.push({ msg: 'Stuck? A hint shows a safe arrow. 3 are free, extras cost coins.', hl: 'btn-hint', until: () => true });
-    steps.push({ msg: 'Win levels to earn coins. Have fun!', hideAfter: 2000 });
-  } else if (level === 8) {
     const bonusCell = () => {
       for (let i = 0; i < board.grid.length; i++) {
         if (board.grid[i] && (board.grid[i].bonus > 0 || board.grid[i].link > 0)) return i;
       }
       return longestFree();
     };
+    steps.push({ msg: 'Taps are strict now: the budget counts the bonus refund, so you need it.', hl: 'moves-pill', until: () => true });
     steps.push({
-      msg: 'Tap-adding arrow (+1/+2)! Clear it to replenish your tap counter.',
+      msg: 'This bonus arrow refunds taps. Fire it before you run dry!',
       cell: bonusCell,
       until: r => r.type === 'fly' && r.bonusTaps > 0,
       skipIf: () => !board.grid.some(c => c && (c.bonus > 0 || c.link > 0)),
     });
-    steps.push({
-      msg: 'Taps added! Minimal moves are strict—use bonus taps to finish.',
-      hideAfter: 2400,
-    });
+    steps.push({ msg: 'Stuck? A hint shows a safe arrow. 3 are free, extras cost coins.', hl: 'btn-hint', until: () => true });
+  } else if (level === 6) {
+    const frozenCell = () => {
+      for (let i = 0; i < board.grid.length; i++) {
+        if (board.grid[i] && board.grid[i].ice) return i;
+      }
+      return longestFree();
+    };
+    steps.push({ msg: 'Frozen arrow! Tap once to crack the ice.', cell: frozenCell, until: r => r.type === 'ice' || r.type === 'fly' });
+    steps.push({ msg: 'Cracked! Tap it again when its path is clear.', hideAfter: 2200 });
+  } else if (level === 8) {
+    steps.push({ msg: 'A stone never moves. Clear around it!', hideAfter: 2600 });
   }
   return steps;
 }
@@ -2636,9 +2256,9 @@ function win() {
       if (isFirstClear) {
         rewardsGrid.innerHTML = `
           <div class="boss-reward-pill"><svg class="ic"><use href="#i-coin"/></svg> +100 Coins</div>
-          <div class="boss-reward-pill">🔨 +1 Hammer</div>
-          <div class="boss-reward-pill">🔄 +1 Rotate</div>
-          <div class="boss-reward-pill">👻 +1 Ghost</div>
+          <div class="boss-reward-pill">${ic('hammer')} +1 Hammer</div>
+          <div class="boss-reward-pill">${ic('rotate')} +1 Rotate</div>
+          <div class="boss-reward-pill">${ic('ghost')} +1 Ghost</div>
         `;
       } else {
         rewardsGrid.innerHTML = `
@@ -2683,6 +2303,14 @@ function win() {
     if (game.maxCombo >= 5) { const b = Math.min(Math.floor(game.maxCombo / 4), 3); if (b > 0) { coins += b; rewards.push({ label: `x${game.maxCombo} combo`, val: b }); } }
     if (s.winStreak >= 2) { const b = Math.min(s.winStreak, 3); coins += b; rewards.push({ label: `${s.winStreak} in a row`, val: b }); }
     if (isLast && firstTime) { coins += 40; rewards.push({ label: 'Chapter complete!', val: 40 }); }
+    // Milestone chest: every 5th level (that is not a boss) pays out once, with a power-up charge
+    if (firstTime && game.level % 5 === 0 && !(game.data && game.data.boss)) {
+      coins += 60; rewards.push({ label: 'Milestone chest', val: 60 });
+      const pu = ['hammer', 'swapper', 'ghost'][Math.floor(game.level / 5) % 3];
+      Save.addPowerup(pu, 1);
+      rewards.push({ label: `Chest: ${pu === 'swapper' ? 'Rotate' : pu.charAt(0).toUpperCase() + pu.slice(1)} charge`, val: '1' });
+    }
+    if (game.data && game.data.flavour && firstTime) { coins += 10; rewards.push({ label: `${game.data.flavour.name} cleared`, val: 10 }); }
   }
   s.stats.playMs += elapsed;
   s.stats.maxCombo = Math.max(s.stats.maxCombo, game.maxCombo);
@@ -2935,16 +2563,16 @@ function setupCapacitorBackHandler() {
           closeOverlay('settings');
           return;
         }
-        if (!$('ad-diag').classList.contains('hidden')) {
-          closeOverlay('ad-diag');
-          return;
-        }
         if (!$('themes').classList.contains('hidden')) {
           closeOverlay('themes');
           return;
         }
         if (!$('trophies').classList.contains('hidden')) {
           closeOverlay('trophies');
+          return;
+        }
+        if (!$('guide').classList.contains('hidden')) {
+          closeGuide();
           return;
         }
         if (!$('reward').classList.contains('hidden')) {
@@ -3011,4 +2639,4 @@ window.addEventListener('keydown', e => {
   }
 });
 // Expose for quick console debugging during development.
-window.__arrow = { startLevel, startDaily, generateLevel, generateDaily, Save, board, game, Sound, Music, Ads, Network, Haptics, showReward, openTrophies, openThemes, applyTheme, THEMES, ACH };
+window.__arrow = { startLevel, startDaily, generateLevel, generateDaily, Save, board, game, Sound, Music, Ads, Network, Haptics, showReward, openTrophies, openThemes, applyTheme, THEMES, ACH, dev: { unlockAll: unlockEverythingForTesting } };

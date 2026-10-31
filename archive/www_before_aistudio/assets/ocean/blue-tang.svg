@@ -1,0 +1,263 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" width="100%" height="100%">
+  <defs>
+    <!-- Animation Styles -->
+    <style>
+      #whole-fish {
+        animation: tangSwim 4s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 55% 50%;
+      }
+      #tail {
+        animation: tailWiggle 1.8s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 94% 50%;
+      }
+      #dorsal-fin {
+        animation: dorsalSway 2.6s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 45% 95%;
+      }
+      #anal-fin {
+        animation: analSway 2.6s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 45% 5%;
+      }
+      #pelvic-fin {
+        animation: pelvicSway 2.4s ease-in-out infinite alternate;
+        transform-box: fill-box;
+        transform-origin: 50% 10%;
+      }
+      #pectoral-fin {
+        animation: pectoralFlutter 1.8s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 20% 20%;
+      }
+
+      @keyframes tangSwim {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        35% { transform: translateY(-10px) rotate(-1.5deg); }
+        70% { transform: translateY(7px) rotate(1.2deg); }
+      }
+
+      @keyframes tailWiggle {
+        0%, 100% { transform: rotate(0deg) skewY(0deg) scaleX(1); }
+        32% { transform: rotate(8deg) skewY(5deg) scaleX(0.96); }
+        68% { transform: rotate(-8deg) skewY(-5deg) scaleX(0.96); }
+      }
+
+      @keyframes dorsalSway {
+        0%, 100% { transform: rotate(0deg) skewX(0deg); }
+        50% { transform: rotate(-4deg) skewX(3deg); }
+      }
+
+      @keyframes analSway {
+        0%, 100% { transform: rotate(0deg) skewX(0deg); }
+        50% { transform: rotate(3.5deg) skewX(-2.5deg); }
+      }
+
+      @keyframes pelvicSway {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(7deg) skewX(-2deg); }
+      }
+
+      @keyframes pectoralFlutter {
+        0%, 100% { transform: rotate(0deg) scale(1); }
+        35% { transform: rotate(-14deg) scale(0.95, 1.05); }
+        70% { transform: rotate(9deg) scale(1.03, 0.97); }
+      }
+    </style>
+
+    <!-- Filters for Glow & Volume -->
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Body Gradients -->
+    <radialGradient id="tangBodyGrad" cx="62%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="42%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#111c44" />
+    </radialGradient>
+
+    <radialGradient id="bodyInnerShadow" cx="50%" cy="50%" r="52%">
+      <stop offset="68%" stop-color="#0a1029" stop-opacity="0" />
+      <stop offset="90%" stop-color="#0a1029" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#050818" stop-opacity="0.85" />
+    </radialGradient>
+
+    <linearGradient id="swooshGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+
+    <!-- Tail & Fin Gradients -->
+    <linearGradient id="tailGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="50%" stop-color="#ffd23f" />
+      <stop offset="100%" stop-color="#fffbeb" />
+    </linearGradient>
+
+    <!-- Extended Tall Sail-fin Gradients -->
+    <linearGradient id="dorsalFinGrad" x1="0%" y1="100%" x2="30%" y2="0%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="45%" stop-color="#2563eb" />
+      <stop offset="80%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+
+    <linearGradient id="analFinGrad" x1="0%" y1="0%" x2="30%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="45%" stop-color="#2563eb" />
+      <stop offset="80%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+
+    <linearGradient id="pelvicFinGrad" x1="10%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="55%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+
+    <linearGradient id="pectoralFinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="60%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+
+    <!-- Eye Gradients -->
+    <radialGradient id="eyeSclera" cx="42%" cy="36%" r="56%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="72%" stop-color="#f1f5f9" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </radialGradient>
+
+    <radialGradient id="eyeIris" cx="42%" cy="36%" r="58%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="45%" stop-color="#0369a1" />
+      <stop offset="100%" stop-color="#081026" />
+    </radialGradient>
+
+    <radialGradient id="eyeLowerGlow" cx="50%" cy="86%" r="48%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#0284c7" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#0c4a6e" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Body Clip Path for Tail Wedge & Swoosh -->
+    <clipPath id="bodyClip">
+      <path d="M 92,118 C 92,68 136,40 196,40 C 258,40 284,78 284,120 C 284,164 250,192 196,192 C 136,192 92,164 92,118 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Complete Character Root -->
+  <g id="whole-fish">
+
+    <!-- ========================================== -->
+    <!-- 1. TAIL                                    -->
+    <!-- ========================================== -->
+    <g id="tail">
+      <path d="M 108,118 L 48,60 C 34,80 30,102 31,118 C 30,134 34,156 48,176 Z" fill="url(#tailGrad)" />
+
+      <path d="M 48,60 C 34,80 30,102 31,118 C 30,134 34,156 48,176" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+
+      <path d="M 104,113 L 48,82" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+      <path d="M 106,118 L 38,118" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
+      <path d="M 104,123 L 48,154" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+
+      <ellipse cx="50" cy="82" rx="4" ry="2.2" transform="rotate(-30 50 82)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+      <ellipse cx="50" cy="154" rx="4" ry="2.2" transform="rotate(30 50 154)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 2. EXPANDED FINS SET                       -->
+    <!-- ========================================== -->
+    <g id="fins">
+      <!-- Dorsal Fin (Full Crest Sail) -->
+      <g id="dorsal-fin">
+        <path d="M 112,68 C 110,38 138,12 182,10 C 224,8 248,28 252,58 C 226,50 156,52 112,68 Z" fill="url(#dorsalFinGrad)" opacity="0.96" />
+        <!-- Soft top rim highlight -->
+        <path d="M 116,56 C 122,32 144,14 182,12 C 220,10 242,26 248,52" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+        <!-- Rays -->
+        <path d="M 148,46 C 158,26 172,16 186,14" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+        <path d="M 188,44 C 196,28 210,20 224,22" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+      </g>
+
+      <!-- Anal Fin (Full Ventral Sail) -->
+      <g id="anal-fin">
+        <path d="M 118,170 C 114,200 142,228 184,230 C 224,232 246,210 250,180 C 226,188 158,186 118,170 Z" fill="url(#analFinGrad)" opacity="0.96" />
+        <!-- Soft bottom rim highlight -->
+        <path d="M 122,182 C 126,206 148,226 184,228 C 220,230 240,212 246,188" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+        <!-- Rays -->
+        <path d="M 152,192 C 160,212 174,222 188,224" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+        <path d="M 190,194 C 198,210 212,218 226,216" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+      </g>
+
+      <!-- Pelvic Fin (Ventral Spatula Fin) -->
+      <g id="pelvic-fin">
+        <path d="M 190,184 C 182,196 176,212 186,218 C 196,222 208,214 212,198 C 214,188 206,184 190,184 Z" fill="url(#pelvicFinGrad)" opacity="0.95" />
+        <path d="M 188,194 C 182,204 180,214 188,218 C 196,220 204,212 208,200" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.85" />
+      </g>
+
+      <!-- Pectoral Fin (Foreground Fluttering Leaf) -->
+      <g id="pectoral-fin">
+        <path d="M 176,122 C 172,120 156,128 152,146 C 148,164 160,182 176,186 C 190,188 206,174 208,156 C 210,138 190,124 176,122 Z" fill="url(#pectoralFinGrad)" opacity="0.96" />
+        
+        <path d="M 172,122 C 158,128 152,146 154,162 C 156,174 166,184 176,184 C 190,184 204,172 206,156 C 208,140 194,128 180,123" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+        
+        <path d="M 178,134 C 172,148 170,166 172,178" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.6" />
+        <ellipse cx="172" cy="138" rx="6" ry="3.5" transform="rotate(-15 172 138)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+      </g>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 3. BODY                                    -->
+    <!-- ========================================== -->
+    <g id="body">
+      <path d="M 92,118 C 92,68 136,40 196,40 C 258,40 284,78 284,120 C 284,164 250,192 196,192 C 136,192 92,164 92,118 Z" fill="url(#tangBodyGrad)" />
+
+      <g clip-path="url(#bodyClip)">
+        <!-- Yellow tail insert -->
+        <polygon points="86,118 156,68 156,168" fill="url(#tailGrad)" />
+
+        <!-- Iconic Dark Tang Swoosh Loop -->
+        <path d="M 98,118 C 112,78 154,56 208,56 C 252,56 266,86 260,106 C 254,124 230,128 205,118 C 178,108 162,114 154,124 C 144,138 154,152 175,156 C 198,160 215,154 238,138 C 254,158 236,178 195,178 C 142,178 108,152 98,118 Z" fill="url(#swooshGrad)" />
+      </g>
+
+      <!-- Soft 3D Inner Volume Shadow -->
+      <path d="M 92,118 C 92,68 136,40 196,40 C 258,40 284,78 284,120 C 284,164 250,192 196,192 C 136,192 92,164 92,118 Z" fill="url(#bodyInnerShadow)" />
+
+      <!-- Gloss Sheens -->
+      <ellipse cx="216" cy="52" rx="18" ry="5" transform="rotate(-15 216 52)" fill="#ffffff" opacity="0.75" filter="url(#softGlow)" />
+      <path d="M 182,46 C 202,42 226,46 240,56 C 224,50 202,47 182,50 Z" fill="#ffffff" opacity="0.85" />
+
+      <!-- Rosy Pink Cheek Blush -->
+      <ellipse cx="242" cy="148" rx="10" ry="6.5" fill="#f472b6" opacity="0.5" filter="url(#softGlow)" />
+
+      <!-- Mouth Smile Line -->
+      <path d="M 268,140 C 275,144 281,142 283,138" fill="none" stroke="#081026" stroke-width="2.5" stroke-linecap="round" />
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 4. EYE                                     -->
+    <!-- ========================================== -->
+    <g id="eye">
+      <ellipse cx="246" cy="104" rx="21" ry="24" transform="rotate(4 246 104)" fill="url(#eyeSclera)" />
+
+      <path d="M 228,94 C 236,80 258,82 268,96" fill="none" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" opacity="0.55" />
+
+      <ellipse cx="248" cy="105" rx="18" ry="21" transform="rotate(4 248 105)" fill="url(#eyeIris)" />
+
+      <path d="M 234,109 C 238,121 248,126 262,124 C 254,115 242,112 234,109 Z" fill="url(#eyeLowerGlow)" />
+
+      <ellipse cx="248" cy="104" rx="13.5" ry="16" transform="rotate(4 248 104)" fill="#020617" />
+
+      <ellipse cx="255" cy="95" rx="7" ry="8" transform="rotate(-15 255 95)" fill="#ffffff" />
+
+      <circle cx="240" cy="114" r="3.6" fill="#ffffff" opacity="0.95" />
+      <circle cx="259" cy="111" r="2.2" fill="#ffffff" opacity="0.85" />
+    </g>
+
+  </g>
+</svg>
