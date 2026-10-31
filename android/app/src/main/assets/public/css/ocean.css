@@ -1,0 +1,16 @@
+.ocean-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  user-select: none; container-type: inline-size; z-index: 1; }
+.swim { position: absolute; left: 0; will-change: transform; animation: swim-ltr linear infinite; }
+.swim.rtl { animation-name: swim-rtl; }
+@keyframes swim-ltr { from { transform: translateX(-140px); } to { transform: translateX(calc(100cqw + 40px)); } }
+@keyframes swim-rtl { from { transform: translateX(calc(100cqw + 40px)); } to { transform: translateX(-140px); } }
+.bubble { position: absolute; bottom: -30px; opacity: 0; will-change: transform, opacity;
+  animation: rise linear infinite; pointer-events: none; }
+@keyframes rise {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: .8; }
+  50% { transform: translate(10px, -45cqh); }
+  90% { opacity: .8; }
+  100% { transform: translate(-6px, -105cqh); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .swim, .bubble { animation: none; } }

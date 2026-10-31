@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="100%" height="100%">
+  <defs>
+    <!-- Soft Glow Filter for Specular Highlights and Rims -->
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <!-- Translucent Spherical Body Gradient (10% to 20% opacity) -->
+    <radialGradient id="bubbleSpherical" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="40%" stop-color="#e0f2fe" stop-opacity="0.10" />
+      <stop offset="75%" stop-color="#38bdf8" stop-opacity="0.14" />
+      <stop offset="90%" stop-color="#c084fc" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.22" />
+    </radialGradient>
+
+    <!-- Faint Aqua-White Luminous Rim -->
+    <radialGradient id="bubbleRimGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="70%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="88%" stop-color="#2dd4bf" stop-opacity="0.45" />
+      <stop offset="96%" stop-color="#e0f2fe" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.95" />
+    </radialGradient>
+
+    <!-- Soft Inner Shadow for 3D Volume -->
+    <radialGradient id="bubbleInnerShadow" cx="35%" cy="35%" r="65%">
+      <stop offset="72%" stop-color="#1e1035" stop-opacity="0" />
+      <stop offset="92%" stop-color="#3b1f6e" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#1a0b2e" stop-opacity="0.45" />
+    </radialGradient>
+
+    <!-- Bottom Secondary Specular Shimmer -->
+    <linearGradient id="bottomShimmer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff8fc7" stop-opacity="0" />
+      <stop offset="60%" stop-color="#ff8fc7" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.75" />
+    </linearGradient>
+
+    <!-- Reusable Unit Bubble (Radius = 100) -->
+    <g id="bubble-unit">
+      <!-- 1. Spherical Translucent Body -->
+      <circle cx="0" cy="0" r="100" fill="url(#bubbleSpherical)" />
+      
+      <!-- 2. Soft Inner Shadow -->
+      <circle cx="0" cy="0" r="100" fill="url(#bubbleInnerShadow)" />
+
+      <!-- 3. Faint Aqua-White Glowing Rim -->
+      <circle cx="0" cy="0" r="100" fill="url(#bubbleRimGlow)" />
+      <circle cx="0" cy="0" r="99" fill="none" stroke="#e0f7fa" stroke-width="1.8" opacity="0.6" />
+
+      <!-- 4. Soft Bottom-Right Bounce Reflection -->
+      <path d="M 25,68 C 45,62 68,42 75,20 C 72,48 50,75 25,78 Z" fill="url(#bottomShimmer)" opacity="0.85" />
+      <ellipse cx="48" cy="48" rx="20" ry="6" transform="rotate(-40 48 48)" fill="#ffffff" opacity="0.4" filter="url(#softGlow)" />
+
+      <!-- 5. Bright White Crescent Highlight at Top-Left -->
+      <path d="M -72,-20 C -72,-58 -45,-78 -10,-82 C -40,-78 -64,-50 -58,-12 C -56,-4 -68,-6 -72,-20 Z" fill="#ffffff" opacity="0.95" filter="url(#softGlow)" />
+      
+      <!-- Secondary Specular Dots -->
+      <ellipse cx="-44" cy="-56" rx="22" ry="9" transform="rotate(-42 -44 -56)" fill="#ffffff" opacity="0.85" />
+      <circle cx="-16" cy="-68" r="5" fill="#ffffff" opacity="0.9" />
+      <circle cx="-62" cy="-24" r="3.5" fill="#ffffff" opacity="0.75" />
+    </g>
+  </defs>
+
+  <!-- ============================================================ -->
+  <!-- ROW 1: Large to Medium Bubbles (#bubble-1 to #bubble-4)     -->
+  <!-- ============================================================ -->
+
+  <!-- BUBBLE 1: Large Hero (Radius ~ 72px) -->
+  <g id="bubble-1" transform="translate(100, 105) scale(0.72)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- BUBBLE 2: Medium-Large (Radius ~ 58px) -->
+  <g id="bubble-2" transform="translate(280, 105) scale(0.58)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- BUBBLE 3: Medium (Radius ~ 48px) -->
+  <g id="bubble-3" transform="translate(470, 105) scale(0.48)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- BUBBLE 4: Medium-Small (Radius ~ 38px) -->
+  <g id="bubble-4" transform="translate(660, 105) scale(0.38)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- ============================================================ -->
+  <!-- ROW 2: Small to Tiny Bubbles (#bubble-5 to #bubble-8)       -->
+  <!-- ============================================================ -->
+
+  <!-- BUBBLE 5: Small (Radius ~ 30px) -->
+  <g id="bubble-5" transform="translate(100, 285) scale(0.30)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- BUBBLE 6: Extra-Small (Radius ~ 24px) -->
+  <g id="bubble-6" transform="translate(280, 285) scale(0.24)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- BUBBLE 7: Fine Sparkle (Radius ~ 18px) -->
+  <g id="bubble-7" transform="translate(470, 285) scale(0.18)">
+    <use href="#bubble-unit" />
+  </g>
+
+  <!-- BUBBLE 8: Tiny Micro-Bubble (Radius ~ 13px) -->
+  <g id="bubble-8" transform="translate(660, 285) scale(0.13)">
+    <use href="#bubble-unit" />
+  </g>
+</svg>

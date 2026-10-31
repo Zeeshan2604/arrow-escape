@@ -1,0 +1,288 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 220" width="100%" height="100%">
+  <defs>
+    <!-- Animation Styles -->
+    <style>
+      #tropical-pink-fish {
+        animation: pinkFishBob 4s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 55% 50%;
+      }
+      #tail {
+        animation: pinkTailWiggle 1.8s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 94% 50%;
+      }
+      #dorsal-fin {
+        animation: pinkDorsalSway 2.6s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 40% 90%;
+      }
+      #ventral-fin {
+        animation: pinkVentralSway 2.6s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 40% 10%;
+      }
+      #pectoral-fin {
+        animation: pinkPectoralFlutter 1.8s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 20% 20%;
+      }
+      .sparkle-pulse {
+        animation: sparkleShimmer 2.4s ease-in-out infinite alternate;
+      }
+      .sparkle-delay {
+        animation-delay: 1.2s;
+      }
+
+      @keyframes pinkFishBob {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        35% { transform: translateY(-9px) rotate(-1.5deg); }
+        70% { transform: translateY(7px) rotate(1.2deg); }
+      }
+
+      @keyframes pinkTailWiggle {
+        0%, 100% { transform: rotate(0deg) skewY(0deg) scaleX(1); }
+        32% { transform: rotate(8deg) skewY(5deg) scaleX(0.96); }
+        68% { transform: rotate(-8deg) skewY(-5deg) scaleX(0.96); }
+      }
+
+      @keyframes pinkDorsalSway {
+        0%, 100% { transform: rotate(0deg) skewX(0deg); }
+        50% { transform: rotate(-4deg) skewX(3deg); }
+      }
+
+      @keyframes pinkVentralSway {
+        0%, 100% { transform: rotate(0deg) skewX(0deg); }
+        50% { transform: rotate(3.5deg) skewX(-2.5deg); }
+      }
+
+      @keyframes pinkPectoralFlutter {
+        0%, 100% { transform: rotate(0deg) scale(1); }
+        35% { transform: rotate(-13deg) scale(0.95, 1.05); }
+        70% { transform: rotate(8deg) scale(1.03, 0.97); }
+      }
+
+      @keyframes sparkleShimmer {
+        0% { transform: scale(0.7); opacity: 0.4; }
+        100% { transform: scale(1.25); opacity: 1; }
+      }
+    </style>
+
+    <!-- Filters for Glow & Gloss -->
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    <filter id="sparkleGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Pink Candy Body Gradients -->
+    <radialGradient id="pinkBodyGrad" cx="64%" cy="36%" r="65%">
+      <stop offset="0%" stop-color="#ffb8e0" />
+      <stop offset="45%" stop-color="#ff5fa2" />
+      <stop offset="100%" stop-color="#991552" />
+    </radialGradient>
+
+    <radialGradient id="bodyInnerShadow" cx="50%" cy="50%" r="52%">
+      <stop offset="70%" stop-color="#520729" stop-opacity="0" />
+      <stop offset="90%" stop-color="#690934" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#42031f" stop-opacity="0.85" />
+    </radialGradient>
+
+    <!-- Soft Sunny Belly Glow -->
+    <radialGradient id="bellySunnyGlow" cx="50%" cy="65%" r="52%">
+      <stop offset="0%" stop-color="#fffbeb" />
+      <stop offset="42%" stop-color="#ffd55c" />
+      <stop offset="85%" stop-color="#ff7eb6" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#ff5fa2" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Yellow Candy Fins & Tail Gradients -->
+    <linearGradient id="yellowTailGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="50%" stop-color="#ffd23f" />
+      <stop offset="100%" stop-color="#fff8db" />
+    </linearGradient>
+
+    <linearGradient id="dorsalYellowGrad" x1="10%" y1="100%" x2="40%" y2="0%">
+      <stop offset="0%" stop-color="#ea580c" />
+      <stop offset="45%" stop-color="#f59e0b" />
+      <stop offset="85%" stop-color="#ffd23f" />
+      <stop offset="100%" stop-color="#fffbeb" />
+    </linearGradient>
+
+    <linearGradient id="ventralYellowGrad" x1="10%" y1="0%" x2="40%" y2="100%">
+      <stop offset="0%" stop-color="#ea580c" />
+      <stop offset="45%" stop-color="#f59e0b" />
+      <stop offset="85%" stop-color="#ffd23f" />
+      <stop offset="100%" stop-color="#fffbeb" />
+    </linearGradient>
+
+    <linearGradient id="pectoralYellowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff5cc" />
+      <stop offset="55%" stop-color="#ffd23f" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+
+    <!-- Big Shiny Eye Gradients -->
+    <radialGradient id="eyeSclera" cx="42%" cy="36%" r="56%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="72%" stop-color="#fdf2f8" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </radialGradient>
+
+    <radialGradient id="eyeIris" cx="42%" cy="36%" r="58%">
+      <stop offset="0%" stop-color="#a855f7" />
+      <stop offset="45%" stop-color="#6b21a8" />
+      <stop offset="100%" stop-color="#240738" />
+    </radialGradient>
+
+    <radialGradient id="eyeLowerGlow" cx="50%" cy="86%" r="48%">
+      <stop offset="0%" stop-color="#f472b6" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#c084fc" stop-opacity="0.5" />
+      <stop offset="100%" stop-color="#581c87" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Complete Character Rig -->
+  <g id="tropical-pink-fish">
+
+    <!-- ========================================== -->
+    <!-- 1. TAIL                                    -->
+    <!-- ========================================== -->
+    <g id="tail">
+      <!-- 2-Lobe Fan Tail -->
+      <path d="M 94,110 C 78,85 48,58 28,54 C 14,52 10,74 18,92 C 8,102 8,118 18,128 C 10,146 14,168 28,166 C 48,162 78,135 94,110 Z" fill="url(#yellowTailGrad)" />
+
+      <!-- Translucent Outer Glow Rim -->
+      <path d="M 82,92 C 64,74 46,58 28,54 C 14,52 10,74 18,92 C 8,102 8,118 18,128 C 10,146 14,168 28,166 C 46,162 64,146 82,128" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.9" />
+
+      <!-- Delicate Caudal Rib Streaks -->
+      <path d="M 88,104 C 64,88 44,78 28,74" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
+      <path d="M 90,110 L 22,110" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.65" />
+      <path d="M 88,116 C 64,132 44,142 28,146" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
+
+      <!-- Specular Gloss Accents -->
+      <ellipse cx="26" cy="74" rx="4.5" ry="2.5" transform="rotate(-25 26 74)" fill="#ffffff" opacity="0.85" filter="url(#softGlow)" />
+      <ellipse cx="26" cy="146" rx="4.5" ry="2.5" transform="rotate(25 26 146)" fill="#ffffff" opacity="0.85" filter="url(#softGlow)" />
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 2. FINS                                    -->
+    <!-- ========================================== -->
+    <g id="fins">
+      <!-- Dorsal Fin (Top Soft Scalloped Crest) -->
+      <g id="dorsal-fin">
+        <path d="M 106,66 C 102,36 128,14 168,12 C 206,10 228,26 232,54 C 208,46 148,50 106,66 Z" fill="url(#dorsalYellowGrad)" opacity="0.96" />
+        <!-- Soft White Luminous Edge -->
+        <path d="M 110,54 C 114,32 134,16 168,14 C 202,12 222,25 228,48" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+        <!-- Rays -->
+        <path d="M 138,44 C 148,26 160,18 172,16" fill="none" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+        <path d="M 174,42 C 182,28 194,22 206,24" fill="none" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+        <ellipse cx="178" cy="22" rx="9" ry="3.5" transform="rotate(-8 178 22)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+      </g>
+
+      <!-- Ventral Fin (Bottom Crest) -->
+      <g id="ventral-fin">
+        <path d="M 112,154 C 108,184 134,208 172,210 C 208,212 228,194 232,166 C 210,172 148,170 112,154 Z" fill="url(#ventralYellowGrad)" opacity="0.96" />
+        <path d="M 116,166 C 120,188 140,206 172,208 C 204,210 222,194 228,174" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+        <path d="M 142,176 C 150,194 162,202 174,204" fill="none" stroke="#fffbeb" stroke-width="1.8" stroke-linecap="round" opacity="0.7" />
+        <ellipse cx="180" cy="198" rx="8" ry="3" transform="rotate(10 180 198)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+      </g>
+
+      <!-- Pectoral Fin (Foreground Fluttering Yellow Petal) -->
+      <g id="pectoral-fin">
+        <path d="M 160,110 C 156,108 142,116 138,132 C 134,148 144,166 158,170 C 172,172 186,160 188,144 C 190,126 172,112 160,110 Z" fill="url(#pectoralYellowGrad)" opacity="0.98" />
+        <!-- Highlight Border -->
+        <path d="M 156,110 C 144,116 138,132 140,146 C 142,158 150,168 158,168 C 170,168 182,158 184,144 C 186,128 174,116 162,111" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+        <path d="M 162,122 C 158,134 156,150 158,162" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.6" />
+        <ellipse cx="156" cy="126" rx="6" ry="3.5" transform="rotate(-15 156 126)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+      </g>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 3. BODY                                    -->
+    <!-- ========================================== -->
+    <g id="body">
+      <!-- Chubby Round Pink Body Base -->
+      <path d="M 80,110 C 80,62 122,34 178,34 C 236,34 262,70 262,110 C 262,152 230,178 178,178 C 122,178 80,152 80,110 Z" fill="url(#pinkBodyGrad)" />
+
+      <!-- Warm Sunny Belly Highlight Gradient -->
+      <path d="M 98,124 C 104,152 136,176 178,176 C 224,176 254,152 258,124 C 234,148 196,158 162,154 C 132,150 110,138 98,124 Z" fill="url(#bellySunnyGlow)" />
+
+      <!-- Soft 3D Inner Volume Shadow -->
+      <path d="M 80,110 C 80,62 122,34 178,34 C 236,34 262,70 262,110 C 262,152 230,178 178,178 C 122,178 80,152 80,110 Z" fill="url(#bodyInnerShadow)" />
+
+      <!-- Glossy Candy Highlights (Top Spine / Forehead) -->
+      <ellipse cx="196" cy="46" rx="18" ry="5.5" transform="rotate(-15 196 46)" fill="#ffffff" opacity="0.75" filter="url(#softGlow)" />
+      <path d="M 166,42 C 184,38 206,42 220,50 C 204,45 184,43 166,45 Z" fill="#ffffff" opacity="0.85" />
+
+      <!-- Cute Peach-Pink Cheek Glow -->
+      <ellipse cx="224" cy="138" rx="11" ry="7" fill="#ff70a6" opacity="0.75" filter="url(#softGlow)" />
+      <ellipse cx="222" cy="136" rx="5.5" ry="3" fill="#ffffff" opacity="0.45" />
+
+      <!-- Gentle Smiling Mouth -->
+      <path d="M 246,130 C 252,134 257,132 260,128" fill="none" stroke="#6b0e37" stroke-width="2.5" stroke-linecap="round" />
+
+      <!-- Tiny Magical Sparkles on the Body -->
+      <g id="sparkles">
+        <!-- Sparkle 1 (Upper flank) -->
+        <g class="sparkle-pulse" transform="translate(136, 70)" filter="url(#sparkleGlow)">
+          <path d="M 0,-6 Q 0,0 6,0 Q 0,0 0,6 Q 0,0 -6,0 Q 0,0 0,-6 Z" fill="#ffffff" />
+          <circle cx="0" cy="0" r="1.5" fill="#fef08a" />
+        </g>
+
+        <!-- Sparkle 2 (Mid back) -->
+        <g class="sparkle-pulse sparkle-delay" transform="translate(112, 92)" filter="url(#sparkleGlow)">
+          <path d="M 0,-4.5 Q 0,0 4.5,0 Q 0,0 0,4.5 Q 0,0 -4.5,0 Q 0,0 0,-4.5 Z" fill="#ffffff" />
+          <circle cx="0" cy="0" r="1.2" fill="#fef08a" />
+        </g>
+
+        <!-- Sparkle 3 (Lower belly) -->
+        <g class="sparkle-pulse" transform="translate(148, 140)" filter="url(#sparkleGlow)">
+          <path d="M 0,-5 Q 0,0 5,0 Q 0,0 0,5 Q 0,0 -5,0 Q 0,0 0,-5 Z" fill="#ffffff" />
+          <circle cx="0" cy="0" r="1.4" fill="#fef08a" />
+        </g>
+
+        <!-- Tiny Glimmer Dots -->
+        <circle cx="124" cy="120" r="1.6" fill="#ffffff" opacity="0.85" />
+        <circle cx="168" cy="80" r="1.8" fill="#ffffff" opacity="0.9" />
+        <circle cx="186" cy="150" r="1.4" fill="#ffffff" opacity="0.8" />
+      </g>
+    </g>
+
+    <!-- ========================================== -->
+    <!-- 4. EYE                                     -->
+    <!-- ========================================== -->
+    <g id="eye">
+      <!-- White Ring / Sclera Base -->
+      <ellipse cx="226" cy="95" rx="19.5" ry="22.5" transform="rotate(4 226 95)" fill="url(#eyeSclera)" />
+
+      <!-- Socket Contour Crease -->
+      <path d="M 210,85 C 218,72 238,74 246,87" fill="none" stroke="#831843" stroke-width="2.2" stroke-linecap="round" opacity="0.55" />
+
+      <!-- Shiny Violet-Purple Iris -->
+      <ellipse cx="228" cy="96" rx="16.5" ry="19.5" transform="rotate(4 228 96)" fill="url(#eyeIris)" />
+
+      <!-- Bottom Luminous Pink/Magenta Crescent Glow -->
+      <path d="M 216,100 C 220,111 230,116 242,114 C 234,106 224,103 216,100 Z" fill="url(#eyeLowerGlow)" />
+
+      <!-- Deep Dark Pupil -->
+      <ellipse cx="228" cy="95" rx="12.5" ry="14.5" transform="rotate(4 228 95)" fill="#1e052c" />
+
+      <!-- Primary Glossy Catchlight (Top-Left) -->
+      <ellipse cx="234" cy="87" rx="6.5" ry="7.5" transform="rotate(-15 234 87)" fill="#ffffff" />
+
+      <!-- Secondary Soft White Catchlights -->
+      <circle cx="220" cy="104" r="3.4" fill="#ffffff" opacity="0.95" />
+      <circle cx="238" cy="101" r="2" fill="#ffffff" opacity="0.85" />
+    </g>
+
+  </g>
+</svg>

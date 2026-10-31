@@ -14,7 +14,8 @@
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
+  <link rel="stylesheet" href="css/ocean.css">
 </head>
 <body>
   <!-- Icon symbols: 24x24, 2px round strokes, drawn once and reused everywhere -->
@@ -142,6 +143,9 @@
 
     <!-- LEVEL SELECT -->
     <section id="screen-levels" class="screen">
+      <!-- Ocean decorative scenery depth layers -->
+      <div class="ocean-layer ocean-layer-far" id="ocean-far-levels" aria-hidden="true"></div>
+      <div class="ocean-layer ocean-layer-mid" id="ocean-mid-levels" aria-hidden="true"></div>
       <header class="topbar">
         <button class="btn btn-ghost icon-btn" data-nav="home" aria-label="Back"><svg class="ic"><use href="#i-left"/></svg></button>
         <div class="topbar-title">
@@ -160,10 +164,15 @@
         <i class="scroll-hint"></i>
       </div>
       <div class="chapter-foreground" id="chapter-foreground-levels" aria-hidden="true"></div>
+      <div class="ocean-layer ocean-layer-foreground" id="ocean-fg-levels" aria-hidden="true"></div>
+      <div class="ocean-layer ocean-layer-bubbles" id="ocean-bubbles-levels" aria-hidden="true"></div>
     </section>
 
     <!-- GAME -->
     <section id="screen-game" class="screen">
+      <!-- Ocean decorative scenery depth layers -->
+      <div class="ocean-layer ocean-layer-far" id="ocean-far-game" aria-hidden="true"></div>
+      <div class="ocean-layer ocean-layer-mid" id="ocean-mid-game" aria-hidden="true"></div>
       <header class="topbar">
         <button class="btn btn-ghost icon-btn" id="btn-game-back" aria-label="Back"><svg class="ic"><use href="#i-left"/></svg></button>
         <div class="topbar-title">
@@ -225,6 +234,8 @@
         <button id="btn-hint" class="btn btn-accent"><svg class="ic"><use href="#i-bulb"/></svg> Hint <span id="hint-count" class="count">3</span></button>
       </div>
       <div class="chapter-foreground" id="chapter-foreground-game" aria-hidden="true"></div>
+      <div class="ocean-layer ocean-layer-foreground" id="ocean-fg-game" aria-hidden="true"></div>
+      <div class="ocean-layer ocean-layer-bubbles" id="ocean-bubbles-game" aria-hidden="true"></div>
 
       <div id="overlay" class="overlay hidden">
         <div class="card">
@@ -318,36 +329,14 @@
 
     <!-- MULTI-THEME CHAPTER ELEMENTAL TRANSITION -->
     <div id="chapter-wave-transition" class="chapter-wave-transition hidden" aria-hidden="true">
-      <div class="wave-backdrop"></div>
-      <div class="wave-surge-container">
-        <div class="wave-layer wave-layer-3">
-          <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="wave-svg">
-            <path id="wave-svg-p3" d="M0,150 C180,210 360,90 540,160 C720,230 950,110 1200,170 L1200,360 L0,360 Z" fill="#0c2340"/>
-          </svg>
-          <div class="wave-body wave-body-3"></div>
-        </div>
-        <div class="wave-layer wave-layer-2">
-          <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="wave-svg">
-            <path id="wave-svg-p2" d="M0,180 C220,110 440,230 660,150 C880,80 1060,200 1200,130 L1200,360 L0,360 Z" fill="#0284c7"/>
-          </svg>
-          <div class="wave-body wave-body-2"></div>
-        </div>
-        <div class="wave-layer wave-layer-1">
-          <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="wave-svg">
-            <path id="wave-svg-p1" d="M0,200 C160,250 360,170 560,220 C760,270 960,180 1200,210 L1200,360 L0,360 Z" fill="#38bdf8"/>
-          </svg>
-          <div class="wave-body wave-body-1"></div>
-        </div>
-      </div>
-      <div class="wave-bubbles" id="transition-particles">
-        <span class="wb wb-1"></span><span class="wb wb-2"></span><span class="wb wb-3"></span>
-        <span class="wb wb-4"></span><span class="wb wb-5"></span><span class="wb wb-6"></span>
-      </div>
+      <div class="wave-backdrop" id="transition-backdrop"></div>
+      <div class="transition-stage" id="transition-stage"></div>
+      <div class="wave-bubbles" id="transition-particles"></div>
       <div class="chapter-wave-card" id="chapter-wave-card">
         <div class="wave-card-badge" id="wave-card-badge">CHAPTER COMPLETED!</div>
         <div class="wave-card-icon-wrap">
           <div class="wave-card-icon" id="wave-card-icon">🌊</div>
-          <div class="wave-card-halo"></div>
+          <div class="wave-card-halo" id="wave-card-halo"></div>
         </div>
         <h2 class="wave-card-title" id="wave-card-title">Chapter 2: Ocean</h2>
         <p class="wave-card-sub" id="wave-card-sub">Currents · New mechanics unlocked</p>
@@ -555,6 +544,6 @@
     </div>
 
   </div>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

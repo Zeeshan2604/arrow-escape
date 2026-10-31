@@ -6,6 +6,7 @@ import { Save } from './storage.js';
 import { THEMES, themeById } from './themes.js';
 import { Ads } from './ads.js';
 import { Network } from './network.js';
+import { OceanScenery } from './ocean-scenery.js';
 
 const $ = (id) => document.getElementById(id);
 const HINTS_FREE = 3;          // free hints per level
@@ -288,8 +289,11 @@ const CHAPTER_SILHOUETTES = [
     back: 'M0,200 L220,200 L280,140 L520,140 L580,220 L820,220 L880,120 L1120,120 L1180,200 L1440,200 L1440,320 L0,320 Z',
     front: 'M0,230 L180,230 L240,180 L460,180 L520,250 L760,250 L820,160 L1040,160 L1100,230 L1440,230 L1440,320 L0,320 Z',
     decor: `
-      <!-- Canyon: Monument Valley Arch Rock -->
+      <!-- Canyon: Monument Valley Arch Rock, Desert Sun & Soaring Hawk -->
+      <circle cx="260" cy="100" r="32" fill="#fb923c" opacity="0.45"/>
       <path d="M640,250 Q690,170 740,250" stroke="currentColor" stroke-width="12" stroke-linecap="round" fill="none" opacity="0.45"/>
+      <path d="M780,85 Q795,74 810,85 Q825,74 840,85" fill="none" stroke="currentColor" stroke-width="2.5" opacity="0.6"/>
+      <path d="M140,230 L140,205 Q140,200 144,200 L148,200 L148,230 M134,216 L134,210 Q134,207 138,207 L140,207 M148,212 L152,212 Q155,212 155,208 L155,204" stroke="currentColor" stroke-width="2.5" fill="none" opacity="0.5"/>
     `,
     particleColor: 'rgba(255,179,107,0.5)',
   },
@@ -298,7 +302,7 @@ const CHAPTER_SILHOUETTES = [
     back: 'M0,220 C200,150 380,150 580,220 C780,290 960,140 1180,200 C1320,240 1380,190 1440,210 L1440,320 L0,320 Z',
     front: 'M0,250 C180,190 340,190 520,250 C700,310 880,180 1080,230 C1240,270 1340,220 1440,240 L1440,320 L0,320 Z',
     decor: `
-      <!-- Candy: Giant Swirled Lollipops -->
+      <!-- Candy: Giant Swirled Lollipops, Frosted Hills & Gumdrop Peaks -->
       <line x1="280" y1="210" x2="280" y2="130" stroke="#fff" stroke-width="5" opacity="0.8"/>
       <circle cx="280" cy="120" r="22" fill="#ff6b6b" opacity="0.9"/>
       <circle cx="280" cy="120" r="14" fill="#ffd166" opacity="0.9"/>
@@ -306,6 +310,11 @@ const CHAPTER_SILHOUETTES = [
       <line x1="1100" y1="220" x2="1100" y2="150" stroke="#fff" stroke-width="4" opacity="0.8"/>
       <circle cx="1100" cy="142" r="18" fill="#4f7cff" opacity="0.9"/>
       <circle cx="1100" cy="142" r="11" fill="#ff8fd0" opacity="0.9"/>
+      <!-- Gumdrop mountain peaks & frosted sugar drips -->
+      <path d="M680,260 C680,210 730,195 750,195 C770,195 820,210 820,260 Z" fill="#f472b6" opacity="0.55"/>
+      <circle cx="750" cy="195" r="4" fill="#fef08a"/>
+      <path d="M460,250 C460,215 490,205 505,205 C520,205 550,215 550,250 Z" fill="#2dd4bf" opacity="0.5"/>
+      <circle cx="505" cy="205" r="3.5" fill="#ffffff"/>
     `,
     particleColor: 'rgba(255,143,208,0.5)',
   },
@@ -440,8 +449,15 @@ export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
     }).join('');
   }
 
+  // Chapter 2 (Ocean, index 1) upgraded 5-layer decorative depth system
+  if (chapterIndex === 1) {
+    OceanScenery.mount(el);
+  } else {
+    OceanScenery.unmount(el);
+  }
+
   // Render rich chapter-specific foreground scenery items
-  const fgHtml = CHAPTER_FOREGROUNDS[chapterIndex] || CHAPTER_FOREGROUNDS[0];
+  const fgHtml = CHAPTER_FOREGROUNDS[chapterIndex] !== undefined ? CHAPTER_FOREGROUNDS[chapterIndex] : CHAPTER_FOREGROUNDS[0];
   const fgGame = $('chapter-foreground-game');
   const fgLevels = $('chapter-foreground-levels');
   if (fgGame) fgGame.innerHTML = fgHtml;
@@ -449,171 +465,607 @@ export function applyChapterAtmosphere(el, chapterIndex, currentTheme) {
 }
 
 const CHAPTER_FOREGROUNDS = [
-  // 0: Meadow (Blooming daisies, tall blades of grass & fluttering butterfly)
+  // 0: Meadow (Blooming daisies, clover, tall swaying blades of grass & fluttering butterfly)
   `
-    <div class="fg-item" style="bottom: 0; left: 8px; width: 60px; height: 50px; opacity: 0.65;">
-      <svg viewBox="0 0 60 50" fill="none"><path d="M5,50 Q10,25 22,12 M18,50 Q24,30 35,16 M30,50 Q38,20 48,8" stroke="#5ee29a" stroke-width="2.5" stroke-linecap="round"/><circle cx="22" cy="12" r="4" fill="#ffd166"/><circle cx="35" cy="16" r="3.5" fill="#ffffff"/><circle cx="48" cy="8" r="3" fill="#ffd166"/></svg>
+    <div class="fg-item" style="bottom: 0; left: 8px; width: 68px; height: 56px; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
+      <svg viewBox="0 0 68 56" fill="none">
+        <path d="M5,56 Q12,28 24,14 M16,56 Q24,32 36,18 M28,56 Q38,22 50,10 M42,56 Q48,34 58,22" stroke="#5ee29a" stroke-width="2.6" stroke-linecap="round"/>
+        <!-- Daisies -->
+        <circle cx="24" cy="14" r="4.5" fill="#ffd166"/>
+        <circle cx="24" cy="14" r="2.5" fill="#ff9f1c"/>
+        <circle cx="36" cy="18" r="4" fill="#ffffff"/>
+        <circle cx="36" cy="18" r="2" fill="#ffd166"/>
+        <circle cx="50" cy="10" r="3.5" fill="#f472b6"/>
+        <!-- Ladybug on grass blade -->
+        <circle cx="16" cy="38" r="3.5" fill="#ef4444"/>
+        <circle cx="15" cy="37" r="0.8" fill="#000000"/>
+        <circle cx="17" cy="37" r="0.8" fill="#000000"/>
+        <circle cx="16" cy="39" r="0.8" fill="#000000"/>
+      </svg>
     </div>
-    <div class="fg-item" style="top: 14%; left: 12%; animation: fgFloatSway 4s ease-in-out infinite alternate; opacity: 0.7;">
-      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12,12 C10,6 2,4 4,12 C6,20 12,14 12,12 Z M12,12 C14,6 22,4 20,12 C18,20 12,14 12,12 Z" fill="#ffd166" opacity="0.85"/><circle cx="12" cy="12" r="1.5" fill="#2b1b00"/></svg>
+    <!-- Fluttering Meadow Butterfly -->
+    <div class="fg-item" style="top: 14%; left: 10%; animation: butterflyFlutter 5.5s ease-in-out infinite; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
+      <svg width="28" height="24" viewBox="0 0 28 24">
+        <!-- Wings with animated flapping -->
+        <path d="M14,12 C11,4 2,2 4,11 C5,18 13,14 14,12 Z" fill="#ffd166"/>
+        <path d="M14,12 C17,4 26,2 24,11 C23,18 15,14 14,12 Z" fill="#ffd166"/>
+        <circle cx="7" cy="9" r="1.8" fill="#ff6b6b"/>
+        <circle cx="21" cy="9" r="1.8" fill="#ff6b6b"/>
+        <line x1="14" y1="8" x2="14" y2="16" stroke="#2b1b00" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="14" cy="7" r="1.2" fill="#2b1b00"/>
+      </svg>
+    </div>
+    <!-- Dandelion seed puff drifting upward -->
+    <div class="fg-item" style="bottom: 18px; right: 14%; animation: bubbleFloat 6s ease-in-out infinite; opacity: 0.65;">
+      <svg width="18" height="22" viewBox="0 0 18 22" fill="none">
+        <line x1="9" y1="12" x2="9" y2="22" stroke="#ffffff" stroke-width="1" stroke-linecap="round"/>
+        <circle cx="9" cy="10" r="1.5" fill="#ffffff"/>
+        <line x1="9" y1="10" x2="3" y2="4" stroke="#ffffff" stroke-width="0.8"/>
+        <line x1="9" y1="10" x2="9" y2="2" stroke="#ffffff" stroke-width="0.8"/>
+        <line x1="9" y1="10" x2="15" y2="4" stroke="#ffffff" stroke-width="0.8"/>
+      </svg>
+    </div>
+    <!-- Wildflower bouquet right -->
+    <div class="fg-item" style="bottom: 0; right: 10px; width: 48px; height: 44px; opacity: 0.75;">
+      <svg viewBox="0 0 48 44" fill="none">
+        <path d="M12,44 Q18,24 28,12 M24,44 Q28,26 38,16" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="28" cy="12" r="4" fill="#a855f7"/>
+        <circle cx="38" cy="16" r="3.5" fill="#facc15"/>
+      </svg>
     </div>
   `,
-  // 1: Ocean (Swimming fish, coral & sea kelp)
+  // 1: Ocean (Upgraded 5-layer decorative depth system rendered by OceanScenery)
+  '',
+  // 2: Frost (Snowman, Snow-covered Evergreens, Frosted Icicles & Drifting Snowflakes)
   `
-    <div class="fg-item" style="top: 28%; animation: fgFishSwimLeft 14s linear infinite; opacity: 0.75;">
-      <svg width="34" height="20" viewBox="0 0 34 20"><path d="M26,10 C20,3 10,4 2,10 C10,16 20,17 26,10 Z M26,10 L33,4 L31,10 L33,16 Z" fill="#38bdf8"/><circle cx="8" cy="8" r="1.5" fill="#ffffff"/></svg>
+    <!-- Hanging Frosted Icicles across top -->
+    <div class="fg-item" style="top: 0; left: 0; right: 0; height: 32px; opacity: 0.9;">
+      <svg viewBox="0 0 400 32" preserveAspectRatio="none" style="width:100%;height:100%;">
+        <polygon points="0,0 12,18 24,0 42,26 60,0 85,22 110,0 145,30 180,0 215,20 250,0 285,28 320,0 355,18 390,0 400,0 400,0 0,0" fill="#bae6fd" opacity="0.6"/>
+        <polygon points="20,0 35,16 50,0 95,20 140,0 200,22 260,0 305,20 350,0" fill="#ffffff" opacity="0.85"/>
+      </svg>
     </div>
-    <div class="fg-item" style="top: 55%; animation: fgFishSwimRight 18s linear 4s infinite; opacity: 0.65;">
-      <svg width="26" height="16" viewBox="0 0 34 20"><path d="M26,10 C20,3 10,4 2,10 C10,16 20,17 26,10 Z M26,10 L33,4 L31,10 L33,16 Z" fill="#ffd166"/><circle cx="8" cy="8" r="1.2" fill="#ffffff"/></svg>
-    </div>
-    <div class="fg-item" style="bottom: 0; right: 10px; width: 55px; height: 60px; opacity: 0.55;">
-      <svg viewBox="0 0 55 60" fill="none"><path d="M15,60 Q5,35 18,10 Q28,40 38,60" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/><path d="M30,60 Q40,30 48,15" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/></svg>
-    </div>
-  `,
-  // 2: Frost (Ice Man / Snowman, ice-covered tree & hanging frosted icicles)
-  `
-    <div class="fg-item" style="top: 0; left: 0; right: 0; height: 32px; opacity: 0.85;">
-      <svg viewBox="0 0 400 32" preserveAspectRatio="none" style="width:100%;height:100%;"><polygon points="0,0 12,18 24,0 42,26 60,0 85,22 110,0 145,30 180,0 215,20 250,0 285,28 320,0 355,18 390,0 400,0 400,0 0,0" fill="#bae6fd" opacity="0.6"/><polygon points="20,0 35,16 50,0 95,20 140,0 200,22 260,0 305,20 350,0" fill="#ffffff" opacity="0.8"/></svg>
-    </div>
-    <div class="fg-item" style="bottom: 8px; right: 12px; width: 54px; height: 68px; opacity: 0.9;">
+    <!-- Detailed Snowman Bottom Right -->
+    <div class="fg-item" style="bottom: 8px; right: 12px; width: 56px; height: 72px; opacity: 0.95; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
       <svg viewBox="0 0 60 76" style="width:100%;height:100%;">
         <circle cx="30" cy="54" r="19" fill="#e0f2fe" stroke="#bae6fd" stroke-width="1.5"/>
         <circle cx="30" cy="27" r="14" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.5"/>
         <circle cx="25" cy="24" r="1.6" fill="#1e293b"/><circle cx="35" cy="24" r="1.6" fill="#1e293b"/>
-        <polygon points="30,27 21,30 30,31" fill="#ea580c"/>
+        <polygon points="30,27 20,30 30,31" fill="#ea580c"/>
         <path d="M20,36 Q30,40 40,36 L43,45 L37,44 L37,38 Q30,41 23,38 Z" fill="#0284c7"/>
         <rect x="22" y="10" width="16" height="6" fill="#334155" rx="1"/>
         <rect x="25" y="2" width="10" height="9" fill="#1e293b" rx="1"/>
+        <circle cx="30" cy="46" r="1.5" fill="#334155"/>
+        <circle cx="30" cy="53" r="1.5" fill="#334155"/>
       </svg>
     </div>
-    <div class="fg-item" style="bottom: 6px; left: 10px; width: 44px; height: 56px; opacity: 0.75;">
-      <svg viewBox="0 0 44 56" fill="none"><polygon points="22,6 36,22 8,22" fill="#0284c7" opacity="0.6"/><polygon points="22,4 34,16 10,16" fill="#ffffff" opacity="0.85"/><polygon points="22,18 40,36 4,36" fill="#0369a1" opacity="0.6"/><polygon points="22,16 38,28 6,28" fill="#ffffff" opacity="0.85"/><rect x="19" y="36" width="6" height="16" fill="#78350f" rx="1"/></svg>
+    <!-- Frosted Pine Tree Bottom Left -->
+    <div class="fg-item" style="bottom: 6px; left: 10px; width: 48px; height: 60px; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));">
+      <svg viewBox="0 0 44 56" fill="none">
+        <polygon points="22,6 36,22 8,22" fill="#0284c7" opacity="0.6"/>
+        <polygon points="22,4 34,16 10,16" fill="#ffffff" opacity="0.9"/>
+        <polygon points="22,18 40,36 4,36" fill="#0369a1" opacity="0.6"/>
+        <polygon points="22,16 38,28 6,28" fill="#ffffff" opacity="0.9"/>
+        <rect x="19" y="36" width="6" height="16" fill="#78350f" rx="1"/>
+      </svg>
+    </div>
+    <!-- Drifting crystalline snowflakes -->
+    <div class="fg-item" style="top: 20%; left: 20%; animation: fgSnowFall 7s linear infinite; font-size: 16px;">❄️</div>
+    <div class="fg-item" style="top: 10%; right: 28%; animation: fgSnowFall 8.5s linear 2.5s infinite; font-size: 14px;">❄️</div>
+    <div class="fg-item" style="top: 35%; left: 45%; animation: fgSnowFall 6.5s linear 4s infinite; font-size: 12px;">✨</div>
+  `,
+  // 3: Canyon (Multi-arm Saguaro Cactus, Mesa Arch, Tumbleweed & Desert Glow)
+  `
+    <!-- Multi-arm Saguaro Cactus with Blossom (Bottom Left) -->
+    <div class="fg-item" style="bottom: 4px; left: 10px; width: 48px; height: 72px; opacity: 0.88; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.4));">
+      <svg viewBox="0 0 48 72" fill="none">
+        <path d="M24,72 L24,14 Q24,7 28,7 Q32,7 32,14 L32,72" fill="#c2410c"/>
+        <path d="M14,42 L14,28 Q14,22 20,22 L24,22" stroke="#ea580c" stroke-width="5" stroke-linecap="round"/>
+        <path d="M32,34 L36,34 Q42,34 42,28 L42,18" stroke="#ea580c" stroke-width="5" stroke-linecap="round"/>
+        <!-- Desert flower on arm -->
+        <circle cx="42" cy="16" r="3.5" fill="#f43f5e"/>
+        <circle cx="42" cy="16" r="1.5" fill="#fef08a"/>
+      </svg>
+    </div>
+    <!-- Red Rock Mesa Arch (Bottom Right) -->
+    <div class="fg-item" style="bottom: 2px; right: 12px; width: 64px; height: 50px; opacity: 0.8; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));">
+      <svg viewBox="0 0 64 50" fill="none">
+        <path d="M6,50 L14,18 L32,12 L50,18 L58,50 Z" fill="#9a3412"/>
+        <path d="M22,50 Q32,24 42,50 Z" fill="rgba(0,0,0,0.4)"/>
+      </svg>
+    </div>
+    <!-- Rolling Desert Tumbleweed -->
+    <div class="fg-item" style="bottom: 6px; animation: tumbleRoll 14s linear infinite; width: 26px; height: 26px; opacity: 0.7;">
+      <svg viewBox="0 0 30 30" fill="none">
+        <circle cx="15" cy="15" r="12" stroke="#d97706" stroke-width="1.8" stroke-dasharray="3 3"/>
+        <path d="M5,15 Q15,5 25,15 Q15,25 5,15" stroke="#b45309" stroke-width="1.4"/>
+        <path d="M15,5 Q25,15 15,25 Q5,15 15,5" stroke="#92400e" stroke-width="1.4"/>
+      </svg>
     </div>
   `,
-  // 3: Canyon (Saguaro cacti & red-rock arches)
+  // 4: Candy (Swirled Lollipop, Glossy Striped Candy Cane, Wrapped Bonbon, Gumdrops & Sweet Heart)
   `
-    <div class="fg-item" style="bottom: 4px; left: 10px; width: 40px; height: 60px; opacity: 0.75;">
-      <svg viewBox="0 0 40 60" fill="none"><path d="M20,60 L20,12 Q20,6 23,6 Q26,6 26,12 L26,60" fill="#c2410c"/><path d="M12,35 L12,25 Q12,20 16,20 L20,20" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/><path d="M26,30 L30,30 Q34,30 34,25 L34,18" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/></svg>
+    <!-- Giant Swirled Lollipop on Stick (Top Left) -->
+    <div class="fg-item" style="top: 14%; left: 8%; animation: candyBob 3.8s ease-in-out infinite alternate; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));">
+      <svg width="42" height="66" viewBox="0 0 42 66" fill="none">
+        <line x1="21" y1="36" x2="21" y2="66" stroke="#f1f5f9" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="21" cy="21" r="19" fill="#ec4899"/>
+        <path d="M21,5 C29,5 37,13 37,21 C37,29 29,37 21,37 C13,37 5,29 5,21" stroke="#fef08a" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <path d="M21,10 C26,10 32,15 32,21 C32,27 26,32 21,32 C16,32 10,27 10,21" stroke="#38bdf8" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <circle cx="21" cy="21" r="4.5" fill="#f43f5e"/>
+        <circle cx="15" cy="14" r="2" fill="#ffffff" opacity="0.8"/>
+      </svg>
+    </div>
+
+    <!-- Glossy Peppermint Candy Cane with Bow (Bottom Right) -->
+    <div class="fg-item" style="bottom: 4px; right: 10px; width: 44px; height: 72px; opacity: 0.95; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4));">
+      <svg viewBox="0 0 44 72" fill="none">
+        <path d="M16,72 L16,24 Q16,8 28,8 Q40,8 40,24 L40,32" stroke="#e11d48" stroke-width="7" stroke-linecap="round"/>
+        <path d="M16,72 L16,24 Q16,8 28,8 Q40,8 40,24 L40,32" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-dasharray="9 9"/>
+        <path d="M14,68 L14,24 Q14,10 28,10 Q38,10 38,24" stroke="rgba(255,255,255,0.6)" stroke-width="1.8" fill="none"/>
+        <circle cx="16" cy="42" r="3.5" fill="#f472b6"/>
+        <ellipse cx="11" cy="40" rx="4.5" ry="2.5" fill="#fb7185" transform="rotate(-20 11 40)"/>
+        <ellipse cx="21" cy="40" rx="4.5" ry="2.5" fill="#fb7185" transform="rotate(20 21 40)"/>
+      </svg>
+    </div>
+
+    <!-- Wrapped Strawberry Bonbon (Mid Right) -->
+    <div class="fg-item" style="top: 38%; right: 8%; animation: fgFloatSway 4.5s ease-in-out infinite alternate; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+      <svg width="46" height="28" viewBox="0 0 46 28" fill="none">
+        <polygon points="12,14 2,4 5,14 2,24" fill="#fb7185" opacity="0.85"/>
+        <polygon points="12,14 4,7 6,14 4,21" fill="#fbcfe8" opacity="0.9"/>
+        <polygon points="34,14 44,4 41,14 44,24" fill="#fb7185" opacity="0.85"/>
+        <polygon points="34,14 42,7 40,14 42,21" fill="#fbcfe8" opacity="0.9"/>
+        <ellipse cx="23" cy="14" rx="12" ry="9" fill="#f43f5e"/>
+        <ellipse cx="23" cy="14" rx="10" ry="7" fill="#fb7185"/>
+        <path d="M16,11 Q23,7 30,11" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+      </svg>
+    </div>
+
+    <!-- Sugar Gumdrops Cluster (Bottom Left) -->
+    <div class="fg-item" style="bottom: 4px; left: 10px; width: 56px; height: 42px; opacity: 0.92; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+      <svg viewBox="0 0 56 42" fill="none">
+        <path d="M6,42 C6,24 18,20 20,20 C22,20 34,24 34,42 Z" fill="#2dd4bf"/>
+        <circle cx="16" cy="28" r="1.1" fill="#ffffff" opacity="0.9"/>
+        <circle cx="24" cy="32" r="1.2" fill="#ffffff" opacity="0.9"/>
+        <circle cx="14" cy="36" r="0.9" fill="#ffffff" opacity="0.8"/>
+        <path d="M26,42 C26,22 38,18 40,18 C42,18 54,22 54,42 Z" fill="#f472b6"/>
+        <circle cx="36" cy="27" r="1.1" fill="#ffffff" opacity="0.95"/>
+        <circle cx="44" cy="31" r="1.2" fill="#ffffff" opacity="0.95"/>
+        <circle cx="34" cy="35" r="0.9" fill="#ffffff" opacity="0.8"/>
+        <ellipse cx="27" cy="37" rx="9" ry="5" fill="#facc15"/>
+        <path d="M21,36 Q27,34 33,36" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+      </svg>
+    </div>
+
+    <!-- Sweet Conversation Candy Heart (Top Right) -->
+    <div class="fg-item" style="top: 18%; right: 10%; animation: fgFloatSway 4.2s ease-in-out 1s infinite alternate; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
+      <svg width="28" height="26" viewBox="0 0 28 26">
+        <path d="M14,24 C14,24 2,16 2,8 C2,3 6,0 10,0 C12,0 14,2 14,4 C14,2 16,0 18,0 C22,0 26,3 26,8 C26,16 14,24 14,24 Z" fill="#f472b6"/>
+        <path d="M14,22 C14,22 4,15 4,8 C4,4 7,2 10,2 C12,2 14,3 14,5 C14,3 16,2 18,2 C21,2 24,4 24,8 C24,15 14,22 14,22 Z" fill="#fbcfe8"/>
+        <circle cx="8" cy="6" r="1.5" fill="#ffffff" opacity="0.8"/>
+      </svg>
     </div>
   `,
-  // 4: Candy (Swirled candy canes & sweet gumdrops)
+  // 5: Jungle (Cascading Orchid Vines, Split-leaf Monstera, Perched Toucan & Glowing Spores)
   `
-    <div class="fg-item" style="bottom: 4px; right: 12px; width: 36px; height: 58px; opacity: 0.85;">
-      <svg viewBox="0 0 36 58" fill="none"><path d="M14,58 L14,20 Q14,8 24,8 Q34,8 34,20" stroke="#f43f5e" stroke-width="6" stroke-linecap="round"/><path d="M14,58 L14,20 Q14,8 24,8 Q34,8 34,20" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-dasharray="7 7"/></svg>
+    <!-- Cascading jungle vines from top left -->
+    <div class="fg-item" style="top: 0; left: 16px; width: 48px; height: 86px; opacity: 0.9; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.4));">
+      <svg viewBox="0 0 48 86" fill="none">
+        <path d="M15,0 Q10,38 28,52 Q38,68 22,86" stroke="#16a34a" stroke-width="2.6"/>
+        <ellipse cx="23" cy="30" rx="8" ry="4.5" fill="#22c55e" transform="rotate(-25 23 30)"/>
+        <ellipse cx="27" cy="58" rx="9" ry="5" fill="#4ade80" transform="rotate(30 27 58)"/>
+        <!-- Pink tropical orchid blossom -->
+        <circle cx="28" cy="52" r="5" fill="#f43f5e"/>
+        <circle cx="28" cy="52" r="2.5" fill="#fef08a"/>
+      </svg>
+    </div>
+    <!-- Cascading vines top right -->
+    <div class="fg-item" style="top: 0; right: 20px; width: 44px; height: 70px; opacity: 0.85;">
+      <svg viewBox="0 0 44 70" fill="none">
+        <path d="M26,0 Q32,28 16,48 Q6,58 20,70" stroke="#15803d" stroke-width="2.6"/>
+        <ellipse cx="24" cy="26" rx="8" ry="4.5" fill="#22c55e" transform="rotate(20 24 26)"/>
+      </svg>
+    </div>
+    <!-- Split-leaf Monstera bottom right -->
+    <div class="fg-item" style="bottom: 0; right: 10px; width: 56px; height: 50px; opacity: 0.85; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));">
+      <svg viewBox="0 0 56 50" fill="none">
+        <path d="M12,50 C12,25 35,10 46,14 C52,24 50,42 46,50 Z" fill="#15803d"/>
+        <line x1="12" y1="50" x2="46" y2="14" stroke="#4ade80" stroke-width="1.8"/>
+      </svg>
+    </div>
+    <!-- Floating jungle spores -->
+    <div class="fg-item" style="top: 35%; right: 26%; animation: fireflyPulse 3.8s ease-in-out infinite; font-size: 14px;">✨</div>
+  `,
+  // 6: Volcano (Molten Basalt Lava Crags, Rising Embers & Glowing Ash)
+  `
+    <div class="fg-item" style="bottom: 0; left: 0; right: 0; height: 28px; opacity: 0.95;">
+      <svg viewBox="0 0 400 28" preserveAspectRatio="none" style="width:100%;height:100%;">
+        <polygon points="0,28 0,16 60,22 130,12 210,24 290,14 360,20 400,10 400,28" fill="#180404"/>
+        <path d="M0,22 Q80,14 160,20 Q270,12 400,18" stroke="#ef4444" stroke-width="2.5" fill="none" opacity="0.95"/>
+        <circle cx="130" cy="18" r="3.5" fill="#ff7849" filter="drop-shadow(0 0 6px #ff4500)"/>
+        <circle cx="290" cy="20" r="3" fill="#ffb703" filter="drop-shadow(0 0 6px #ff4500)"/>
+      </svg>
+    </div>
+    <div class="fg-item" style="bottom: 18px; left: 22%; animation: fgEmberRise 3.5s ease-in-out infinite; font-size: 15px;">🔥</div>
+    <div class="fg-item" style="bottom: 16px; right: 26%; animation: fgEmberRise 4.2s ease-in-out 1.2s infinite; font-size: 13px;">✨</div>
+    <div class="fg-item" style="bottom: 22px; left: 52%; animation: fgEmberRise 4.8s ease-in-out 2.4s infinite; font-size: 14px;">💥</div>
+  `,
+  // 7: Night (Hanging Amber Lantern with Candle Glow, Pine Boughs & Pulsing Fireflies)
+  `
+    <div class="fg-item" style="top: 0; right: 18px; width: 38px; height: 60px; opacity: 0.95; filter: drop-shadow(0 0 12px rgba(245,158,11,0.6));">
+      <svg viewBox="0 0 38 60" fill="none">
+        <line x1="19" y1="0" x2="19" y2="22" stroke="#64748b" stroke-width="1.8"/>
+        <rect x="9" y="22" width="20" height="26" rx="4" fill="#fbbf24" stroke="#d97706" stroke-width="2"/>
+        <ellipse cx="19" cy="35" rx="4.5" ry="6" fill="#fef08a"/>
+        <circle cx="19" cy="35" r="2" fill="#ffffff"/>
+      </svg>
+    </div>
+    <!-- Pine branch top left -->
+    <div class="fg-item" style="top: 0; left: 10px; width: 48px; height: 42px; opacity: 0.8;">
+      <svg viewBox="0 0 48 42" fill="none">
+        <path d="M0,8 Q24,14 46,18" stroke="#334155" stroke-width="2"/>
+        <polygon points="12,11 8,24 16,24" fill="#1e293b"/>
+        <polygon points="24,14 20,28 28,28" fill="#1e293b"/>
+        <polygon points="36,17 32,32 40,32" fill="#1e293b"/>
+      </svg>
+    </div>
+    <!-- Floating pulsing fireflies -->
+    <div class="fg-item" style="top: 40%; left: 18%; animation: fireflyPulse 2.8s ease-in-out infinite; font-size: 14px;">✨</div>
+    <div class="fg-item" style="top: 58%; right: 22%; animation: fireflyPulse 3.5s ease-in-out 1.2s infinite; font-size: 12px;">🌟</div>
+    <div class="fg-item" style="top: 26%; right: 42%; animation: fireflyPulse 3.2s ease-in-out 2s infinite; font-size: 13px;">✨</div>
+  `,
+  // 8: Neon (Cyberpunk Circuit Traces & Floating Holographic Diamond)
+  `
+    <div class="fg-item" style="top: 8px; left: 8px; width: 50px; height: 50px; opacity: 0.85;">
+      <svg viewBox="0 0 50 50" fill="none">
+        <path d="M0,15 L28,15 L38,25 L38,50" stroke="#2ef0c6" stroke-width="2.4" filter="drop-shadow(0 0 4px #2ef0c6)"/>
+        <circle cx="38" cy="46" r="3" fill="#ff2a85" filter="drop-shadow(0 0 6px #ff2a85)"/>
+        <circle cx="28" cy="15" r="2.5" fill="#00ffff"/>
+      </svg>
+    </div>
+    <!-- Floating Hologram Diamond Prism -->
+    <div class="fg-item" style="top: 35%; right: 12%; animation: fgFloatSway 4s ease-in-out infinite alternate; opacity: 0.85;">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+        <polygon points="13,2 24,13 13,24 2,13" stroke="#ff2a85" stroke-width="2" fill="rgba(255,42,133,0.18)" filter="drop-shadow(0 0 8px #ff2a85)"/>
+        <circle cx="13" cy="13" r="2.5" fill="#2ef0c6"/>
+      </svg>
     </div>
   `,
-  // 5: Jungle (Hanging creeping vines & monstera leaves)
+  // 9: Galaxy (Saturn-like Ringed Planet, Space Satellite & Cosmic Shooting Star)
   `
-    <div class="fg-item" style="top: 0; left: 16px; width: 45px; height: 80px; opacity: 0.85;">
-      <svg viewBox="0 0 45 80" fill="none"><path d="M15,0 Q10,35 25,50 Q35,65 20,80" stroke="#16a34a" stroke-width="2.5"/><ellipse cx="23" cy="30" rx="7" ry="4" fill="#22c55e" transform="rotate(-25 23 30)"/><ellipse cx="25" cy="55" rx="8" ry="4" fill="#4ade80" transform="rotate(30 25 55)"/></svg>
+    <!-- Detailed Saturn Planet Top Right -->
+    <div class="fg-item" style="top: 14px; right: 14px; width: 54px; height: 38px; opacity: 0.85; filter: drop-shadow(0 0 10px rgba(255,209,102,0.5));">
+      <svg viewBox="0 0 54 38" fill="none">
+        <circle cx="27" cy="19" r="10" fill="#ffd166"/>
+        <ellipse cx="27" cy="19" rx="24" ry="6" stroke="#f59e0b" stroke-width="2.5" transform="rotate(-20 27 19)"/>
+        <ellipse cx="27" cy="19" rx="21" ry="4.5" stroke="#fef08a" stroke-width="1.2" transform="rotate(-20 27 19)"/>
+      </svg>
     </div>
-    <div class="fg-item" style="top: 0; right: 24px; width: 40px; height: 65px; opacity: 0.8;">
-      <svg viewBox="0 0 40 65" fill="none"><path d="M25,0 Q30,25 15,45 Q5,55 18,65" stroke="#15803d" stroke-width="2.5"/><ellipse cx="22" cy="25" rx="7" ry="4" fill="#22c55e" transform="rotate(20 22 25)"/></svg>
+    <!-- Orbiting Satellite -->
+    <div class="fg-item" style="top: 42%; left: 12%; animation: fgFloatSway 5s ease-in-out infinite alternate; opacity: 0.8;">
+      <svg width="28" height="24" viewBox="0 0 28 24" fill="none">
+        <rect x="11" y="9" width="6" height="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+        <line x1="3" y1="12" x2="11" y2="12" stroke="#38bdf8" stroke-width="2.5"/>
+        <line x1="17" y1="12" x2="25" y2="12" stroke="#38bdf8" stroke-width="2.5"/>
+        <circle cx="14" cy="9" r="1.5" fill="#ef4444"/>
+      </svg>
     </div>
-  `,
-  // 6: Volcano (Molten lava fissures & rising embers)
-  `
-    <div class="fg-item" style="bottom: 0; left: 0; right: 0; height: 26px; opacity: 0.85;">
-      <svg viewBox="0 0 400 26" preserveAspectRatio="none" style="width:100%;height:100%;"><polygon points="0,26 0,16 60,22 130,12 210,24 290,14 360,20 400,10 400,26" fill="#180404"/><path d="M0,22 Q80,14 160,20 Q270,12 400,18" stroke="#ef4444" stroke-width="2" fill="none" opacity="0.9"/></svg>
-    </div>
-    <div class="fg-item" style="bottom: 15px; left: 25%; animation: fgEmberRise 4s ease-in-out infinite; font-size: 14px;">🔥</div>
-    <div class="fg-item" style="bottom: 15px; right: 30%; animation: fgEmberRise 4.5s ease-in-out 1.5s infinite; font-size: 12px;">✨</div>
-  `,
-  // 7: Night (Hanging amber lantern & fireflies)
-  `
-    <div class="fg-item" style="top: 0; right: 20px; width: 34px; height: 55px; opacity: 0.85;">
-      <svg viewBox="0 0 34 55" fill="none"><line x1="17" y1="0" x2="17" y2="20" stroke="#64748b" stroke-width="1.5"/><rect x="8" y="20" width="18" height="24" rx="4" fill="#fbbf24" stroke="#d97706" stroke-width="2" filter="drop-shadow(0 0 8px #f59e0b)"/><circle cx="17" cy="32" r="4" fill="#ffffff"/></svg>
-    </div>
-  `,
-  // 8: Neon (Holographic circuit tracks)
-  `
-    <div class="fg-item" style="top: 8px; left: 8px; width: 45px; height: 45px; opacity: 0.75;">
-      <svg viewBox="0 0 45 45" fill="none"><path d="M0,15 L25,15 L35,25 L35,45" stroke="#2ef0c6" stroke-width="2"/><circle cx="35" cy="42" r="2.5" fill="#ff2a85"/></svg>
-    </div>
-  `,
-  // 9: Galaxy (Saturn orbital ring & cosmic stardust)
-  `
-    <div class="fg-item" style="top: 14px; right: 16px; width: 46px; height: 32px; opacity: 0.75;">
-      <svg viewBox="0 0 46 32" fill="none"><circle cx="23" cy="16" r="8" fill="#ffd166"/><ellipse cx="23" cy="16" rx="20" ry="5" stroke="#ffb703" stroke-width="2" transform="rotate(-20 23 16)"/></svg>
-    </div>
+    <!-- Shooting Star Spark -->
+    <div class="fg-item" style="top: 28%; right: 38%; animation: fireflyPulse 4s ease-in-out 1.5s infinite; font-size: 14px;">💫</div>
   `,
 ];
 
-// Thematic Multi-Element Chapter Transitions
-const CHAPTER_WAVE_PATHS = [
-  // 0: Meadow
+// Thematic Elemental Chapter Transitions: Dedicated scenic takeovers for every chapter
+const CHAPTER_TRANSITIONS = [
+  // 0: Meadow (Rolling green pasture hills & spring wildflowers)
   {
-    p3: 'M0,160 C200,120 400,200 600,150 C800,100 1000,190 1200,150 L1200,360 L0,360 Z',
-    p2: 'M0,180 C240,140 480,220 720,160 C960,110 1100,210 1200,170 L1200,360 L0,360 Z',
-    p1: 'M0,210 C180,160 380,240 580,180 C780,130 980,230 1200,190 L1200,360 L0,360 Z',
+    backdrop: 'rgba(6, 31, 13, 0.88)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,170 C220,120 440,200 680,140 C920,80 1080,180 1200,140 L1200,360 L0,360 Z" fill="#0d3819"/>
+        </svg>
+        <div class="stage-fill" style="background:#0d3819;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,200 C200,150 420,230 650,170 C880,120 1040,210 1200,170 L1200,360 L0,360 Z" fill="#1b6334"/>
+        </svg>
+        <div class="stage-fill" style="background:#1b6334;"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,230 C180,180 380,250 600,200 C820,150 1000,240 1200,200 L1200,360 L0,360 Z" fill="#2bb673"/>
+          <circle cx="280" cy="210" r="12" fill="#5ee29a" opacity="0.6"/>
+          <circle cx="850" cy="180" r="14" fill="#ffd166" opacity="0.5"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #2bb673 0%, #166534 100%);"></div>
+      </div>
+    `,
+    particles: ['🌸', '🍀', '🌼', '🍃', '🌸', '✨', '🍀', '🌸'],
+    cardBorder: 'rgba(94, 226, 154, 0.55)',
+    cardShadow: 'rgba(94, 226, 154, 0.35)',
+    badgeColor: '#5ee29a',
+    badgeBg: 'rgba(94, 226, 154, 0.16)',
   },
-  // 1: Ocean
+  // 1: Ocean (Aqua semi-transparent wave crests & bubbles)
   {
-    p3: 'M0,150 C180,210 360,90 540,160 C720,230 950,110 1200,170 L1200,360 L0,360 Z',
-    p2: 'M0,180 C220,110 440,230 660,150 C880,80 1060,200 1200,130 L1200,360 L0,360 Z',
-    p1: 'M0,200 C160,250 360,170 560,220 C760,270 960,180 1200,210 L1200,360 L0,360 Z',
+    backdrop: 'rgba(4, 16, 36, 0.88)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,150 C180,210 360,90 540,160 C720,230 950,110 1200,170 L1200,360 L0,360 Z" fill="#0c2340"/>
+        </svg>
+        <div class="stage-fill" style="background:#0c2340;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,180 C220,110 440,230 660,150 C880,80 1060,200 1200,130 L1200,360 L0,360 Z" fill="#0284c7"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #0284c7 0%, #0369a1 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,205 C160,250 360,170 560,220 C760,270 960,180 1200,210 L1200,360 L0,360 Z" fill="#38bdf8"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #38bdf8 0%, #0284c7 50%, #0c4a6e 100%);"></div>
+      </div>
+    `,
+    particles: ['🫧', '🌊', '🐠', '🫧', '🐚', '🫧', '🐬', '🫧'],
+    cardBorder: 'rgba(56, 189, 248, 0.55)',
+    cardShadow: 'rgba(56, 189, 248, 0.35)',
+    badgeColor: '#38bdf8',
+    badgeBg: 'rgba(56, 189, 248, 0.16)',
   },
-  // 2: Frost (Jagged Ice Spikes)
+  // 2: Frost (Glacial ice crags, icicles & blizzard crystals)
   {
-    p3: 'M0,170 L150,110 L300,180 L480,90 L650,180 L850,90 L1020,190 L1200,140 L1200,360 L0,360 Z',
-    p2: 'M0,190 L180,130 L360,200 L540,110 L720,190 L900,120 L1080,210 L1200,160 L1200,360 L0,360 Z',
-    p1: 'M0,220 L140,160 L320,230 L500,140 L700,220 L880,140 L1060,230 L1200,180 L1200,360 L0,360 Z',
+    backdrop: 'rgba(4, 20, 33, 0.90)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,170 L140,85 L280,180 L460,70 L620,190 L790,75 L950,180 L1110,75 L1200,150 L1200,360 L0,360 Z" fill="#082f49"/>
+        </svg>
+        <div class="stage-fill" style="background:#082f49;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,195 L160,110 L330,205 L520,95 L700,200 L880,105 L1060,210 L1200,165 L1200,360 L0,360 Z" fill="#0284c7"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #0284c7 0%, #0369a1 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,225 L130,150 L300,230 L480,135 L660,225 L840,140 L1020,230 L1200,180 L1200,360 L0,360 Z" fill="#bae6fd"/>
+          <polygon points="480,130 490,165 480,200 470,165" fill="#ffffff" opacity="0.8"/>
+          <polygon points="840,135 848,160 840,185 832,160" fill="#ffffff" opacity="0.8"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #bae6fd 0%, #7dd3fc 40%, #0284c7 100%);"></div>
+      </div>
+    `,
+    particles: ['❄️', '🧊', '❄️', '✨', '🧊', '❄️', '💎', '❄️'],
+    cardBorder: 'rgba(186, 230, 253, 0.55)',
+    cardShadow: 'rgba(186, 230, 253, 0.45)',
+    badgeColor: '#bae6fd',
+    badgeBg: 'rgba(186, 230, 253, 0.18)',
   },
-  // 3: Canyon (Mesa stratifications)
+  // 3: Canyon (Sandstone Mesa Cliffs, desert dust storm & tumbling boulders)
   {
-    p3: 'M0,150 L200,150 L250,110 L450,110 L500,160 L750,160 L800,100 L1050,100 L1100,160 L1200,160 L1200,360 L0,360 Z',
-    p2: 'M0,180 L180,180 L230,130 L420,130 L480,190 L700,190 L760,120 L980,120 L1040,180 L1200,180 L1200,360 L0,360 Z',
-    p1: 'M0,210 L160,210 L210,160 L390,160 L450,220 L660,220 L720,150 L920,150 L980,210 L1200,210 L1200,360 L0,360 Z',
+    backdrop: 'rgba(45, 15, 6, 0.92)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,135 L170,135 L220,80 L440,80 L490,145 L720,145 L770,70 L1020,70 L1070,135 L1200,135 L1200,360 L0,360 Z" fill="#351206"/>
+        </svg>
+        <div class="stage-fill" style="background:#351206;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,170 L210,170 L260,115 L500,115 L560,185 L780,185 L840,110 L1060,110 L1120,170 L1200,170 L1200,360 L0,360 Z" fill="#7c2d12"/>
+          <line x1="260" y1="135" x2="500" y2="135" stroke="#9a3412" stroke-width="3" opacity="0.6"/>
+          <line x1="840" y1="130" x2="1060" y2="130" stroke="#9a3412" stroke-width="3" opacity="0.6"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #7c2d12 0%, #451a03 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,210 L180,210 L230,155 L450,155 L510,225 L730,225 L790,150 L1000,150 L1060,210 L1200,210 L1200,360 L0,360 Z" fill="#c2410c"/>
+          <path d="M590,225 Q630,165 670,225" stroke="#ea580c" stroke-width="12" fill="none" opacity="0.85"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #c2410c 0%, #9a3412 50%, #431407 100%);"></div>
+      </div>
+    `,
+    particles: ['🪨', '🏜️', '🌵', '🪨', '✨', '🏜️', '🌵', '🪨'],
+    cardBorder: 'rgba(251, 146, 60, 0.55)',
+    cardShadow: 'rgba(234, 88, 12, 0.45)',
+    badgeColor: '#fb923c',
+    badgeBg: 'rgba(251, 146, 60, 0.18)',
   },
-  // 4: Candy (Swirled hills)
+  // 4: Candy (Pastry frosting hills & cascading sweet treats)
   {
-    p3: 'M0,160 C150,100 300,220 450,150 C600,80 750,220 900,140 C1050,70 1200,180 1200,180 L1200,360 L0,360 Z',
-    p2: 'M0,180 C180,120 340,240 500,160 C660,90 820,230 980,160 C1100,110 1200,200 1200,200 L1200,360 L0,360 Z',
-    p1: 'M0,210 C160,150 320,260 480,190 C640,120 800,250 960,180 C1100,140 1200,220 1200,220 L1200,360 L0,360 Z',
+    backdrop: 'rgba(40, 6, 52, 0.90)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,165 C160,105 320,230 480,155 C640,85 800,230 960,145 C1100,75 1200,185 1200,185 L1200,360 L0,360 Z" fill="#3b0764"/>
+        </svg>
+        <div class="stage-fill" style="background:#3b0764;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,190 C180,125 350,245 520,165 C680,95 840,235 1000,165 C1120,115 1200,205 1200,205 L1200,360 L0,360 Z" fill="#a21caf"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #a21caf 0%, #701a75 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,220 C160,155 330,265 500,195 C660,125 820,255 980,185 C1110,145 1200,225 1200,225 L1200,360 L0,360 Z" fill="#f472b6"/>
+          <circle cx="320" cy="180" r="16" fill="#fb7185"/>
+          <circle cx="320" cy="180" r="10" fill="#fef08a"/>
+          <circle cx="860" cy="170" r="14" fill="#a855f7"/>
+          <circle cx="860" cy="170" r="8" fill="#ffffff"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #f472b6 0%, #db2777 40%, #9d174d 100%);"></div>
+      </div>
+    `,
+    particles: ['🍬', '🍭', '🍫', '💖', '🍬', '🍭', '✨', '💖'],
+    cardBorder: 'rgba(244, 114, 182, 0.55)',
+    cardShadow: 'rgba(244, 114, 182, 0.45)',
+    badgeColor: '#f472b6',
+    badgeBg: 'rgba(244, 114, 182, 0.18)',
   },
-  // 5: Jungle (Tropical foliage)
+  // 5: Jungle (Rainforest canopy & cascading tropical leaves)
   {
-    p3: 'M0,150 C200,90 350,210 550,140 C750,70 900,200 1100,130 C1180,100 1200,160 1200,160 L1200,360 L0,360 Z',
-    p2: 'M0,180 C220,120 380,240 580,170 C780,100 940,230 1120,160 C1180,130 1200,190 1200,190 L1200,360 L0,360 Z',
-    p1: 'M0,210 C200,150 360,260 560,190 C760,130 920,250 1100,180 C1180,160 1200,220 1200,220 L1200,360 L0,360 Z',
+    backdrop: 'rgba(4, 28, 14, 0.90)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,155 C200,95 360,215 560,145 C760,75 910,205 1110,135 C1185,105 1200,165 1200,165 L1200,360 L0,360 Z" fill="#052e16"/>
+        </svg>
+        <div class="stage-fill" style="background:#052e16;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,185 C220,125 390,245 590,175 C790,105 950,235 1130,165 C1185,135 1200,195 1200,195 L1200,360 L0,360 Z" fill="#166534"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #166534 0%, #14532d 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,215 C200,155 370,265 570,195 C770,135 930,255 1110,185 C1185,165 1200,225 1200,225 L1200,360 L0,360 Z" fill="#4ade80"/>
+          <path d="M460,225 Q490,165 540,175 Q520,215 460,225" fill="#22c55e"/>
+          <path d="M820,205 Q850,145 900,155 Q880,195 820,205" fill="#22c55e"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #4ade80 0%, #22c55e 40%, #15803d 100%);"></div>
+      </div>
+    `,
+    particles: ['🌿', '🌴', '🍃', '🌱', '🌿', '🍃', '🦜', '🌿'],
+    cardBorder: 'rgba(74, 222, 128, 0.55)',
+    cardShadow: 'rgba(74, 222, 128, 0.40)',
+    badgeColor: '#4ade80',
+    badgeBg: 'rgba(74, 222, 128, 0.18)',
   },
-  // 6: Volcano (Sharp Magma Crags)
+  // 6: Volcano (Sharp Magma Crags & glowing lava surge)
   {
-    p3: 'M0,170 L200,90 L380,190 L580,80 L760,180 L960,80 L1120,180 L1200,110 L1200,360 L0,360 Z',
-    p2: 'M0,190 L180,120 L350,210 L540,110 L720,200 L910,110 L1080,200 L1200,140 L1200,360 L0,360 Z',
-    p1: 'M0,220 L160,150 L320,230 L500,140 L680,220 L860,140 L1040,220 L1200,170 L1200,360 L0,360 Z',
+    backdrop: 'rgba(32, 6, 6, 0.92)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,175 L210,95 L390,195 L590,85 L770,185 L970,85 L1130,185 L1200,115 L1200,360 L0,360 Z" fill="#260606"/>
+        </svg>
+        <div class="stage-fill" style="background:#260606;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,195 L190,125 L360,215 L550,115 L730,205 L920,115 L1090,205 L1200,145 L1200,360 L0,360 Z" fill="#991b1b"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,225 L170,155 L330,235 L510,145 L690,225 L870,145 L1050,225 L1200,175 L1200,360 L0,360 Z" fill="#ef4444"/>
+          <circle cx="510" cy="140" r="12" fill="#ff7849" filter="drop-shadow(0 0 8px #ff4500)"/>
+          <circle cx="870" cy="140" r="10" fill="#ff7849" filter="drop-shadow(0 0 8px #ff4500)"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #ef4444 0%, #dc2626 35%, #991b1b 100%);"></div>
+      </div>
+    `,
+    particles: ['🔥', '🌋', '💥', '🔥', '✨', '🔥', '💥', '🔥'],
+    cardBorder: 'rgba(239, 68, 68, 0.55)',
+    cardShadow: 'rgba(239, 68, 68, 0.45)',
+    badgeColor: '#fca5a5',
+    badgeBg: 'rgba(239, 68, 68, 0.18)',
   },
-  // 7: Night (Midnight Horizon)
+  // 7: Night (Midnight Horizon with pine silhouettes under crescent moon)
   {
-    p3: 'M0,160 C260,110 440,210 700,150 C960,90 1120,190 1200,150 L1200,360 L0,360 Z',
-    p2: 'M0,185 C240,140 420,230 680,175 C940,115 1100,215 1200,175 L1200,360 L0,360 Z',
-    p1: 'M0,215 C220,170 400,255 650,205 C900,145 1080,240 1200,205 L1200,360 L0,360 Z',
+    backdrop: 'rgba(9, 10, 33, 0.92)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,165 C270,115 450,215 710,155 C970,95 1130,195 1200,155 L1200,360 L0,360 Z" fill="#0f0a2a"/>
+        </svg>
+        <div class="stage-fill" style="background:#0f0a2a;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,190 C250,145 430,235 690,180 C950,120 1110,220 1200,180 L1200,360 L0,360 Z" fill="#312e81"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #312e81 0%, #1e1b4b 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,220 C230,175 410,260 660,210 C910,150 1090,245 1200,210 L1200,360 L0,360 Z" fill="#818cf8"/>
+          <polygon points="310,240 320,195 330,240" fill="#1e1b4b"/>
+          <polygon points="340,245 350,190 360,245" fill="#1e1b4b"/>
+          <polygon points="850,230 860,185 870,230" fill="#1e1b4b"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #818cf8 0%, #6366f1 40%, #4338ca 100%);"></div>
+      </div>
+    `,
+    particles: ['✨', '⭐', '🌙', '💫', '✨', '⭐', '🌙', '✨'],
+    cardBorder: 'rgba(129, 140, 248, 0.55)',
+    cardShadow: 'rgba(129, 140, 248, 0.40)',
+    badgeColor: '#a5b4fc',
+    badgeBg: 'rgba(129, 140, 248, 0.18)',
   },
-  // 8: Neon (Cyber Sawtooth Spire)
+  // 8: Neon (Cyber sawtooth towers & laser frequency skyline)
   {
-    p3: 'M0,180 L150,110 L300,180 L450,110 L600,180 L750,110 L900,180 L1050,110 L1200,180 L1200,360 L0,360 Z',
-    p2: 'M0,200 L150,140 L300,200 L450,140 L600,200 L750,140 L900,200 L1050,140 L1200,200 L1200,360 L0,360 Z',
-    p1: 'M0,225 L150,170 L300,225 L450,170 L600,225 L750,170 L900,225 L1050,170 L1200,225 L1200,360 L0,360 Z',
+    backdrop: 'rgba(4, 5, 16, 0.94)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,180 L150,110 L300,180 L450,110 L600,180 L750,110 L900,180 L1050,110 L1200,180 L1200,360 L0,360 Z" fill="#0a0a14"/>
+        </svg>
+        <div class="stage-fill" style="background:#0a0a14;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,200 L150,140 L300,200 L450,140 L600,200 L750,140 L900,200 L1050,140 L1200,200 L1200,360 L0,360 Z" fill="#ff2a85"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #ff2a85 0%, #99104b 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,225 L150,170 L300,225 L450,170 L600,225 L750,170 L900,225 L1050,170 L1200,225 L1200,360 L0,360 Z" fill="#2ef0c6"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #2ef0c6 0%, #00ffff 35%, #059669 100%);"></div>
+      </div>
+    `,
+    particles: ['⚡', '💎', '✨', '⚡', '💠', '⚡', '💎', '⚡'],
+    cardBorder: 'rgba(46, 240, 198, 0.55)',
+    cardShadow: 'rgba(46, 240, 198, 0.45)',
+    badgeColor: '#2ef0c6',
+    badgeBg: 'rgba(46, 240, 198, 0.18)',
   },
-  // 9: Galaxy (Cosmic Hyperbolic Rings)
+  // 9: Galaxy (Cosmic Hyperbolic Rings & interstellar warp vortex)
   {
-    p3: 'M0,200 C300,100 600,80 900,100 C1050,110 1200,180 1200,180 L1200,360 L0,360 Z',
-    p2: 'M0,220 C320,130 620,110 920,130 C1060,140 1200,200 1200,200 L1200,360 L0,360 Z',
-    p1: 'M0,240 C340,160 640,140 940,160 C1070,170 1200,225 1200,225 L1200,360 L0,360 Z',
+    backdrop: 'rgba(11, 4, 22, 0.94)',
+    stageHtml: `
+      <div class="transition-elem-layer layer-3">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,200 C300,100 600,80 900,100 C1050,110 1200,180 1200,180 L1200,360 L0,360 Z" fill="#11092a"/>
+        </svg>
+        <div class="stage-fill" style="background:#11092a;"></div>
+      </div>
+      <div class="transition-elem-layer layer-2">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,220 C320,130 620,110 920,130 C1060,140 1200,200 1200,200 L1200,360 L0,360 Z" fill="#6b21a8"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #6b21a8 0%, #581c87 100%);"></div>
+      </div>
+      <div class="transition-elem-layer layer-1">
+        <svg viewBox="0 0 1200 360" preserveAspectRatio="none" class="stage-svg">
+          <path d="M0,240 C340,160 640,140 940,160 C1070,170 1200,225 1200,225 L1200,360 L0,360 Z" fill="#ffd166"/>
+        </svg>
+        <div class="stage-fill" style="background:linear-gradient(180deg, #ffd166 0%, #f59e0b 35%, #7e22ce 100%);"></div>
+      </div>
+    `,
+    particles: ['🪐', '🌌', '⭐', '🚀', '✨', '🪐', '💫', '🌌'],
+    cardBorder: 'rgba(255, 209, 102, 0.55)',
+    cardShadow: 'rgba(255, 209, 102, 0.45)',
+    badgeColor: '#fef08a',
+    badgeBg: 'rgba(255, 209, 102, 0.18)',
   },
-];
-
-const THEME_PARTICLES = [
-  ['🌸', '🍀', '🌼', '🍃', '🌸', '✨', '🍀', '🌸'], // 0 Meadow
-  ['🫧', '🌊', '🐠', '🫧', '🐚', '🫧', '🐟', '🫧'], // 1 Ocean
-  ['❄️', '🧊', '❄️', '✨', '🧊', '❄️', '💎', '❄️'], // 2 Frost
-  ['🪨', '🏜️', '🪨', '✨', '🪨', '🏜️', '✨', '🪨'], // 3 Canyon
-  ['🍬', '🍭', '🍫', '💖', '🍬', '🍭', '✨', '💖'], // 4 Candy
-  ['🌿', '🌴', '🍃', '🌱', '🌿', '🍃', '🦜', '🌿'], // 5 Jungle
-  ['🔥', '🌋', '💥', '🔥', '✨', '🔥', '💥', '🔥'], // 6 Volcano
-  ['✨', '⭐', '🌙', '💫', '✨', '⭐', '🌙', '✨'], // 7 Night
-  ['⚡', '💎', '✨', '⚡', '💠', '⚡', '💎', '⚡'], // 8 Neon
-  ['🪐', '🌌', '⭐', '🚀', '✨', '🪐', '💫', '🌌'], // 9 Galaxy
 ];
 
 let waveTransitionTimer = null;
@@ -633,34 +1085,21 @@ export function playChapterWaveTransition(toChapter, onDone) {
   else { Sound.unlockAll?.(); Sound.milestone(); }
   Haptics.win();
 
-  // Populate chapter info
-  const iconMap = ['🌿', '🌊', '❄️', '🏜️', '🍭', '🌴', '🌋', '🌙', '⚡', '🌌'];
-  const icon = iconMap[toChapter] || '✨';
-  $('wave-card-badge').textContent = `CHAPTER ${toChapter} COMPLETED!`;
-  $('wave-card-icon').textContent = icon;
-  $('wave-card-title').textContent = `Chapter ${toChapter + 1}: ${ch.name}`;
-  $('wave-card-sub').textContent = `${ch.mech ? ch.mech.title : 'New Area'} · ${ch.intro || 'New mechanics unlocked'}`;
+  // Retrieve dedicated thematic configuration
+  const cfg = CHAPTER_TRANSITIONS[toChapter] || CHAPTER_TRANSITIONS[0];
 
-  // Apply theme class to transition overlay
-  const themeClassList = [
-    'theme-meadow', 'theme-ocean', 'theme-frost', 'theme-canyon', 'theme-candy',
-    'theme-jungle', 'theme-volcano', 'theme-night', 'theme-neon', 'theme-galaxy'
-  ];
-  themeClassList.forEach(cls => overlay.classList.remove(cls));
-  overlay.classList.add(themeClassList[toChapter] || 'theme-meadow');
+  // Apply backdrop background
+  const backdropEl = $('transition-backdrop');
+  if (backdropEl) backdropEl.style.background = cfg.backdrop;
 
-  // Morph SVG paths to matching elemental waves/shards
-  const wp = CHAPTER_WAVE_PATHS[toChapter] || CHAPTER_WAVE_PATHS[0];
-  const p1 = $('wave-svg-p1'), p2 = $('wave-svg-p2'), p3 = $('wave-svg-p3');
-  if (p1 && wp.p1) p1.setAttribute('d', wp.p1);
-  if (p2 && wp.p2) p2.setAttribute('d', wp.p2);
-  if (p3 && wp.p3) p3.setAttribute('d', wp.p3);
+  // Render authentic scenic stage
+  const stageEl = $('transition-stage');
+  if (stageEl) stageEl.innerHTML = cfg.stageHtml;
 
-  // Render floating thematic particles (candies, snowflakes, embers, etc.)
-  const items = THEME_PARTICLES[toChapter] || THEME_PARTICLES[0];
+  // Populate floating thematic particles
   const partCont = $('transition-particles');
   if (partCont) {
-    partCont.innerHTML = items.map((char, i) => {
+    partCont.innerHTML = cfg.particles.map((char, i) => {
       const left = 7 + i * 11 + (i % 3) * 3;
       const delay = (i * 0.16).toFixed(2);
       const size = 20 + (i % 3) * 6;
@@ -668,7 +1107,54 @@ export function playChapterWaveTransition(toChapter, onDone) {
     }).join('');
   }
 
-  // Start wave surge upwards
+  // Populate chapter info card
+  const iconMap = ['🌿', '🌊', '❄️', '🏜️', '🍭', '🌴', '🌋', '🌙', '⚡', '🌌'];
+  const icon = iconMap[toChapter] || '✨';
+  const badgeEl = $('wave-card-badge');
+  if (badgeEl) {
+    let prevChapterCompleted = false;
+    if (toChapter > 0) {
+      prevChapterCompleted = true;
+      for (let k = (toChapter - 1) * LEVELS_PER_CHAPTER + 1; k <= toChapter * LEVELS_PER_CHAPTER; k++) {
+        if (!Save.starsFor(k)) {
+          prevChapterCompleted = false;
+          break;
+        }
+      }
+    }
+    if (prevChapterCompleted) {
+      badgeEl.textContent = `CHAPTER ${toChapter} COMPLETED!`;
+    } else {
+      badgeEl.textContent = `CHAPTER ${toChapter + 1} · ${ch.name.toUpperCase()}`;
+    }
+    badgeEl.style.color = cfg.badgeColor;
+    badgeEl.style.background = cfg.badgeBg;
+    badgeEl.style.borderColor = cfg.cardBorder;
+  }
+  const iconEl = $('wave-card-icon');
+  if (iconEl) iconEl.textContent = icon;
+  const haloEl = $('wave-card-halo');
+  if (haloEl) haloEl.style.background = `radial-gradient(circle, ${cfg.cardShadow} 0%, transparent 70%)`;
+  const titleEl = $('wave-card-title');
+  if (titleEl) titleEl.textContent = `Chapter ${toChapter + 1}: ${ch.name}`;
+  const subEl = $('wave-card-sub');
+  if (subEl) subEl.textContent = `${ch.mech ? ch.mech.title : 'New Area'} · ${ch.intro || 'New mechanics unlocked'}`;
+
+  const cardEl = $('chapter-wave-card');
+  if (cardEl) {
+    cardEl.style.borderColor = cfg.cardBorder;
+    cardEl.style.boxShadow = `0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px ${cfg.cardShadow}`;
+  }
+
+  // Remove theme classes and assign current
+  const themeClassList = [
+    'theme-meadow', 'theme-ocean', 'theme-frost', 'theme-canyon', 'theme-candy',
+    'theme-jungle', 'theme-volcano', 'theme-night', 'theme-neon', 'theme-galaxy'
+  ];
+  themeClassList.forEach(cls => overlay.classList.remove(cls));
+  overlay.classList.add(themeClassList[toChapter] || 'theme-meadow');
+
+  // Start stage surge upwards
   overlay.classList.remove('hidden', 'receding', 'peaking');
   overlay.classList.add('surging');
 
@@ -676,26 +1162,62 @@ export function playChapterWaveTransition(toChapter, onDone) {
   Save.markIntro(toChapter);
 
   clearTimeout(waveTransitionTimer);
+  let t1 = null, t2 = null;
+  let applied = false;
+  let isSkipping = false;
+
+  const finishTransition = () => {
+    if (!applied) {
+      applied = true;
+      applyChapterAtmosphere($('screen-game'), toChapter, theme);
+      applyChapterAtmosphere($('screen-levels'), toChapter, theme);
+      if (onDone) onDone();
+    }
+  };
+
+  const skipTransition = (e) => {
+    if (isSkipping) return;
+    if (e) {
+      if (e.stopPropagation) e.stopPropagation();
+      if (e.preventDefault) e.preventDefault();
+    }
+    isSkipping = true;
+    clearTimeout(t1);
+    clearTimeout(t2);
+    clearTimeout(waveTransitionTimer);
+    finishTransition();
+    Sound.unlockAll?.();
+    overlay.classList.add('skipping');
+    setTimeout(() => {
+      overlay.classList.add('hidden');
+      overlay.classList.remove('surging', 'peaking', 'receding', 'skipping');
+      overlay.onclick = null;
+    }, 160);
+  };
+  overlay.onclick = skipTransition;
 
   // While submerged, swap atmosphere and scenery to destination chapter, and load the new level
-  setTimeout(() => {
+  t1 = setTimeout(() => {
+    if (isSkipping) return;
     overlay.classList.remove('surging');
     overlay.classList.add('peaking');
-    applyChapterAtmosphere($('screen-game'), toChapter, theme);
-    if (onDone) onDone();
+    finishTransition();
   }, 750);
 
-  // Waves wash down to unveil the new level smoothly
-  setTimeout(() => {
+  // Stage recedes smoothly to unveil the new level
+  t2 = setTimeout(() => {
+    if (isSkipping) return;
     overlay.classList.remove('peaking');
     overlay.classList.add('receding');
-    Sound.unlockAll();
+    Sound.unlockAll?.();
   }, 1650);
 
   // Fully hide overlay after receding
   waveTransitionTimer = setTimeout(() => {
+    if (isSkipping) return;
     overlay.classList.add('hidden');
     overlay.classList.remove('surging', 'peaking', 'receding');
+    overlay.onclick = null;
   }, 2350);
 }
 
@@ -1530,14 +2052,14 @@ $('chapter-prev').addEventListener('click', () => {
   if (viewChapter > 0) {
     viewChapter--;
     Sound.tap();
-    playChapterWaveTransition(viewChapter, () => renderLevels());
+    renderLevels();
   }
 });
 $('chapter-next').addEventListener('click', () => {
   if (viewChapter < CHAPTERS.length - 1) {
     viewChapter++;
     Sound.tap();
-    playChapterWaveTransition(viewChapter, () => renderLevels());
+    renderLevels();
   }
 });
 

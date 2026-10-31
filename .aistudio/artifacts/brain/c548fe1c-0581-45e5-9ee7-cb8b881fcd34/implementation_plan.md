@@ -1,129 +1,115 @@
-# Implementation Plan: Gameplay & Visual Polish, Boss Overhaul, Chapter Themes & AdMob Integration
+# Multi-Layered Ocean Scenery Upgrade
 
-## Overview
-This plan addresses all items from the user request and clarifying answers:
-1. **Chapter-Specific Change Animations**: Create custom full-screen elemental sweeps matching each chapter's motif (Ocean waves, Frost blizzard/ice shards, Canyon sandstone storm, Candy confection surge, Jungle vine/canopy sweep, Volcano magma wave, Night twilight aurora, Neon laser grid, Galaxy warp starfield, Meadow flower sweep).
-2. **Flame Tongue Distance Bug**: Fix distance and margin between downward-flying arrows (`fly-dir-2`, `chev-dir-2`) and flame tongues so they stream behind rather than overlapping the tile.
-3. **Theme Selection Border Colors**: Match active theme card outlines to each theme's accent color (Pink for Candy, Light Green for Classic, Teal for Neon, Golden for Golden Luxe, Orange for Halloween, Aqua for Deep Ocean).
-4. **Level 4 Frozen Arrow & Tutorial Sync**: Ensure Level 4 generates a guaranteed frozen arrow so the coach tutorial ("Frozen arrow! Tap once to crack...") matches the puzzle.
-5. **Level 8 Bonus Tap Arrow Tutorial**: Add an interactive tutorial coach step on Level 8 introducing the bonus tap (`+1`/`+2`) numbered arrow.
-6. **Boss Level Overhaul (Level 10 & Milestones)**: Upscale boss grids (Level 10 to 5×5; higher bosses up to 7×7/8×8), increase interlocking depth and candidate bias, bury the crown core arrow behind deep blocker layers, and enforce strict minimal moves.
-7. **Key Arrow Depth**: Make key arrows harder to reach by embedding them beneath multi-tiered blockers and padlock bottlenecks.
-8. **Chapter Backgrounds & Foregrounds**: Add rich chapter-specific vector art and foreground elements (Frost: snowman, snow-draped pines, icicles; Ocean: swimming fish, corals, bubbles, foreground wave ribbons; Canyon: cacti, rock arches; Candy: giant lollipops, candy canes; etc.).
-9. **Bomb Sound Effects & Reactions**: Play `Sound.boom()`, plus arrow shattering audio for destroyed neighbor arrows, and `Sound.rockBreak()` when adjacent rocks are pulverized.
-10. **Google AdMob Production Integration**: Configure Android Gradle dependencies (`com.google.android.gms:play-services-ads:23.6.0`), verify AndroidManifest with user App ID (`ca-app-pub-2045017572246251~8003856281`), and set `ads.js` to target production interstitial ID `ca-app-pub-2045017572246251/9309199096` directly in live mode.
+Upgrade the visual atmosphere for Chapter 2 (Ocean) across gameplay and level select with a 5-layer decorative ocean biome system that preserves all touch controls, gameplay logic, and board readability.
 
----
+## User Review & Critical Decisions
 
-## Proposed Changes
+> [!IMPORTANT]
+> The following user preferences were confirmed in Phase 1 and guide this implementation:
 
-### 1. Chapter Transitions & Atmospheric Effects
-#### `www/index.html` & `www/css/style.css`
-- Expand `#chapter-wave-transition` into a versatile `#chapter-transition-overlay` supporting 10 distinct chapter animation modes:
-  - **Meadow**: Blooming petal rush and lush meadow grass sweep
-  - **Ocean**: Deep sea tidal wave sweep with rising bubbles and foam crests
-  - **Frost**: Freezing blizzard sheet with falling ice crystals and frosty vignette
-  - **Canyon**: Sandstone rock tumble and red canyon dust storm
-  - **Candy**: Colorful candy drops, wrapped sweets, and lollipop curtain
-  - **Jungle**: Rainforest canopy vines and palm fronds sweeping across
-  - **Volcano**: Rising magma surge, molten lava cracks, and fiery embers
-  - **Night**: Crescent moonlight, drifting dark twilight clouds, and sparkling stardust
-  - **Neon**: Cyberpunk grid laser beams and digital pulse
-  - **Galaxy**: Hyperdrive starfield warp and spiral nebula vortex
-- Update `playChapterWaveTransition` in `www/js/main.js` to inspect `toChapter` and activate the corresponding animation theme.
-
-### 2. Flame Trail Downward Offset Fix
-#### `www/css/style.css`
-- Adjust `.fly-dir-2 .trail-flame-wrap`, `.warping-arrow.chev-dir-2 .trail-flame-wrap`, and `.trail-flame-tongue` positioning for downward flight:
-  - Position `.arrow-trail` with a negative top offset (`top: -105px; bottom: auto;`) so flame tongues trail cleanly behind the top edge of the arrow without overlapping the tile face.
-
-### 3. Active Theme Card Outline Colors
-#### `www/css/style.css`
-- Update `.theme-card.active` outline to dynamically use `var(--tp-accent, var(--star))` instead of hardcoded yellow.
-- Theme accent values in `THEMES` (`www/js/themes.js`):
-  - `classic`: `#5ee29a` (Light Green)
-  - `candy`: `#ff6ba8` (Vibrant Pink)
-  - `neon`: `#2ef0c6` (Teal Neon)
-  - `gold`: `#ffd166` (Luxe Gold)
-  - `ocean`: `#5ad1ff` (Aqua Cyan)
-  - `halloween`: `#ff7700` (Pumpkin Orange)
-
-### 4. Level 4 Frozen Arrow Guarantee
-#### `www/js/levelgen.js`
-- In `paramsFor(level)`:
-  - For Level 4: Set `ice: 1` so that `buildCandidate` guarantees at least one frozen arrow in the solution order (at index >= 2).
-  - Ensures the Level 4 tutorial dialog ("Frozen arrow! Tap once to crack the ice coating.") matches the board.
-
-### 5. Level 8 Bonus Tap Arrow Tutorial
-#### `www/js/main.js`
-- Update `buildTutorial(level)`:
-  - Add `else if (level === 8)` tutorial coach step:
-    - Finds the arrow with `c.bonus > 0`.
-    - Shows dialog: *"Bonus tap arrow! Clear this arrow to add extra taps to your counter."*
-    - Points to the bonus arrow on the board.
-
-### 6 & 7. Boss Level Hardening & Key Arrow Obstruction
-#### `www/js/levelgen.js`
-- **Level 10 Boss**:
-  - Upscale grid from 4×4 to 5×5.
-  - Increase arrows to 16, with bias `1.6`.
-  - Add locked paths and key arrows with strict tap limit.
-- **Milestone Bosses (Levels 20, 30, 40, etc.)**:
-  - Upscale grid size by +1 (e.g. Level 20: 6×6, Level 40: 7×7, Level 60: 7×7, Level 80+: 8×8).
-  - Bury the crown boss core arrow deeply in the solution chain (`n - 1`).
-  - Increase interlocking candidate bias (`bias: 1.55 - 1.85`).
-  - Calculate minimal moves strictly accounting for bonus taps.
-- **Key Arrow Hardening**:
-  - In `buildCandidate`: enforce that the key arrow must be placed at a deep solution index (`k >= Math.floor(n * 0.4)`), surrounded on all four sides by blocking arrows or ice/stones, ensuring players must solve multiple perimeter layers before freeing the key.
-
-### 8. Chapter Background & Foreground Scenery
-#### `www/index.html`, `www/css/style.css`, `www/js/main.js`
-- Enrich `CHAPTER_SILHOUETTES` and `#chapter-scenery` in both background and foreground:
-  - **Frost**: Animated falling snow canvas, snowman (ice man) silhouette, ice-encrusted pine trees, glistening icicles.
-  - **Ocean**: Foreground swim fishes, bubbling seabed corals, floating jellyfish, gentle semi-transparent ocean wave crests.
-  - **Canyon**: Giant desert saguaro cacti, natural rock arches, drifting tumbleweed, warm heat shimmer.
-  - **Candy**: Candy canes, floating wrapped bonbons, swirled lollipops, pastel gumdrops.
-  - **Jungle**: Hanging rainforest lianas, tropical monstera leaves, exotic toucan silhouette.
-  - **Volcano**: Rising lava river, glowing ember specks, cracked volcanic rock face.
-  - **Night**: Glowing crescent moon, silhouette owl perched on branch, floating fireflies.
-  - **Neon**: Cyberpunk spires, digital data streams, neon glowing grid lines.
-  - **Galaxy**: Deep space nebula swirls, orbiting moons, Saturn rings, twinkling constellation points.
-
-### 9. Bomb Audio Chain Reactions
-#### `www/js/board.js`
-- In `detonateBomb(idx)`:
-  - Play `Sound.boom?.()`.
-  - Track destroyed neighbor arrows (`destroyedArrows++`) and destroyed rocks (`destroyedStones++`).
-  - If `destroyedArrows > 0`, play arrow break/fly audio (`Sound.fly?.(3)` / `Sound.ice?.()`).
-  - If `destroyedStones > 0`, trigger `Sound.rockBreak?.()`.
-
-### 10. Google AdMob Production Integration
-#### `android/app/build.gradle` & `www/js/ads.js`
-- Update `android/app/build.gradle`:
-  - Add Google Mobile Ads SDK dependency: `implementation 'com.google.android.gms:play-services-ads:23.6.0'`.
-- Verify `android/app/src/main/AndroidManifest.xml`:
-  - Already contains `<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-2045017572246251~8003856281" />`.
-- Update `www/js/ads.js`:
-  - Set production ad unit IDs:
-    - App ID: `ca-app-pub-2045017572246251~8003856281`
-    - Interstitial: `ca-app-pub-2045017572246251/9309199096`
-  - Set default adMode to `'live'` directly as selected by the user.
+- **Confirmed Scope**: Upgraded Ocean scenery is active in both Ocean gameplay (`#screen-game`) and Chapter 2 Level Select (`#screen-levels`).
+- **Confirmed Seabed Profile**: Low-profile purple sand seabed and coral clusters tucking cleanly behind the bottom HUD and action buttons, preventing visual crowding on mobile portrait viewports.
+- **Confirmed Palette Accent**: Glossy bubblegum pink, deep violet, and radiant aqua, matching the candy-like tile palette and dark purple water depth without harsh black outlines.
+- **Zero Gameplay Impact**: All decorative layers strictly use `pointer-events: none` and GPU-composited CSS transforms (`transform`, `opacity`) ensuring 60 FPS mobile performance and unblocked touch controls.
 
 ---
 
-## Verification Plan
+## 1. Overview & Core Concept
 
-### Automated Checks
-1. Run `lint_applet` to confirm zero syntax or import errors.
-2. Run `compile_applet` to confirm successful build.
-3. Sync updated web assets to `android/app/src/main/assets/public/` using `run_command`.
+- **What It Delivers**: Transforms Chapter 2 from simple silhouettes into an immersive, living aquatic environment with 5 distinct z-index depth planes:
+  1. **Far Background (`z-index: 0`)**: God-rays from top-left, blurred deep-violet kelp stalks, drifting jellyfish, and slow school silhouettes.
+  2. **Mid Background (`z-index: 1`)**: 5 individual glossy fish (goldfish, clownfish, blue tang, pink fish, tiny yellow fish) with sine-wave vertical swimming and tail/fin wiggles.
+  3. **Game Board & Controls (`z-index: 10`)**: Completely untouched; tiles and touches remain 100% responsive and prominent.
+  4. **Foreground Seabed (`z-index: 20`)**: Purple sand strip, pebbles, shells, sea urchin, starfish, treasure chest, swaying pink fan & magenta branching corals, and a walking cartoon crab.
+  5. **Floating Bubbles (`z-index: 21`)**: 16-20 rising translucent bubbles with horizontal drift and size variation.
+- **Target Experience**: Relaxing, vibrant, candy-like visual polish matching the existing arrow puzzle aesthetic.
 
-### Manual / Browser Verification
-1. **Chapter Change Transitions**: Navigate between chapters in the level select screen (`#chapter-prev`, `#chapter-next`) and test transition animations for Ocean (waves), Frost (ice/snow), Canyon (rock/dust), Candy (sweets), etc.
-2. **Flame Tongue Downward Offset**: Fire a downward arrow (`dir: 2`) with the Flame trail equipped; verify the flame tongue stays above/behind the arrow rather than on top of it.
-3. **Theme Selection Border**: In the Themes shop, tap "Candy Pop", "Neon Night", "Golden Luxe", "Classic", "Halloween", and "Deep Ocean" to verify the outline border matches each theme's accent color.
-4. **Level 4 Tutorial**: Start Level 4 and verify a frozen arrow is present and highlighted by the coach.
-5. **Level 8 Tutorial**: Start Level 8 and verify the bonus tap tutorial introduces the `+1`/`+2` arrow.
-6. **Level 10 Boss**: Verify Level 10 renders on a 5×5 board with higher arrow count, tight moves, and deep boss core.
-7. **Bomb Explosions**: Detonate a bomb arrow near arrows and stones; verify boom audio, arrow shatter sound, and rock break audio all trigger.
-8. **AdMob Diagnostics**: Open Ad Diagnostics modal and verify live production IDs and SDK status.
+---
+
+## 2. User Experience & Visual Design
+
+### Layer Architecture & Depth Composition
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ Top Left: Soft Sunbeam / Light Rays Gradient (z 0)              │
+│                                                                 │
+│   (z 0) Silhouetted Tiny Fish School   (z 0) Drifting Jellyfish │
+│   [ < < < < < < ]                      (脉 scale 1 -> 1.08)     │
+│                                                                 │
+│   (z 1) Swimming Mid-Fish (Sine-drift, tail waggle)             │
+│         ><(((°> Clownfish       ><(((°> Blue Tang               │
+│                                                                 │
+│   ┌─────────────────────────────────────────────────────────┐   │
+│   │                                                         │   │
+│   │           GAME BOARD & ARROW TILES (z 10)               │   │
+│   │            (Fully clear & unobstructed)                 │   │
+│   │                                                         │   │
+│   └─────────────────────────────────────────────────────────┘   │
+│                                                                 │
+│   (z 21) Rising Wobbling Bubbles  o  .   O   o  .               │
+│                                                                 │
+│   (z 20) Foreground Seabed & Corals (Behind Touch Targets)     │
+│   [Large Edge Kelp]  [Purple Sand, Starfish, Chest, Crab]       │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Visual Identity & Thematic Tokens
+- **Ambient Water**: `#050d24` to `#16082c` deep ocean purple gradient.
+- **Sunbeams**: Soft linear radial rays (`rgba(56, 189, 248, 0.12)` to transparent) angled at $35^\circ$ from top-left.
+- **Coral & Seaweed**: Glossy magenta (`#e11d48`, `#f43f5e`), bubblegum pink (`#f472b6`), radiant aqua (`#2dd4bf`), and orchid purple (`#a855f7`).
+- **Seabed**: Soft mauve-purple sand contour with smooth pebbles, golden seashell, glowing pearl starfish, and miniature treasure chest.
+- **Mobile Responsive Fit**: Designed for portrait $380\text{px}\times700\text{px}$ up to modern tall screens, scaling elements via viewport-relative percentages (`vh`, `%`) so elements frame the screen edges and never obscure the board.
+
+---
+
+## 3. Key Technical Decisions & Trade-Offs
+
+- **Modular `OceanScenery` Structure in JavaScript**:
+  - Encapsulate the entire scenery generator into modular sub-generators:
+    `OceanScenery = { renderFarBg(), renderMidFish(), renderSeabed(), renderBubbles(), getSvgDefs() }`.
+  - Reuses shared `<defs>` and `<symbol>` definitions for repeated elements (kelp stalks, bubbles, fish silhouettes, coral branches) to minimize DOM overhead.
+- **CSS Compositor-Only Motion**:
+  - All movements (swimming crossings, tail wags, sine bobbing, coral swaying, crab walking, bubble rise) utilize exclusively `transform: translate3d(...) rotate(...) scale(...)` and `opacity`.
+  - Zero layout reflow or repaint during game interactions.
+- **Accessibility & Reduced Motion**:
+  - Includes a `@media (prefers-reduced-motion: reduce)` block that pauses all swimming loops, bubble ascents, and swaying rotations, rendering peaceful static underwater illustrations.
+- **Pointer-Events Isolation**:
+  - Every layer container is explicitly styled with `pointer-events: none !important;` so that puzzle board taps, powerup buttons, and top navigation are never intercepted.
+
+---
+
+## 4. Technical Architecture & Integration
+
+```
+www/js/
+├── ocean-scenery.js      <-- [NEW] Modular OceanScenery renderer (Defs, FarBg, MidFish, Seabed, Bubbles)
+├── main.js               <-- Mounts OceanScenery into #ocean-scenery-container for Game & Levels
+└── ...
+www/css/
+└── style.css             <-- Layer z-indices, 60fps keyframes (finFlutter, crabWalk, bubbleWobble, kelpSway)
+```
+
+### Component & DOM Hierarchy
+1. `#ocean-scenery-container` (Mounted dynamically during Chapter 2 Ocean mode)
+   - `.ocean-layer-far` (`z-index: 0`)
+     - Light rays canvas/SVG overlay
+     - 4 tall blurred kelp stalks
+     - School of 7 tiny fish silhouettes with staggered delays
+     - 2 pulsating translucent jellyfish
+   - `.ocean-layer-mid` (`z-index: 1`)
+     - Goldfish, clownfish, royal blue tang, bubblegum pink fish, tiny canary yellow fish
+   - `.ocean-layer-foreground` (`z-index: 20`)
+     - Purple sand seabed strip
+     - Left & right blurred framing seaweed leaves
+     - Branching coral, fan coral, sea urchin, starfish, shells, and treasure chest
+     - Animated walking cartoon crab
+   - `.ocean-layer-bubbles` (`z-index: 21`)
+     - 18 rising translucent bubbles with horizontal drift
+
+### Execution Steps
+1. Create `www/js/ocean-scenery.js` with structured, lightweight SVG symbols and procedural layer assemblers.
+2. Add animation keyframes and layer rules in `www/css/style.css` (with `prefers-reduced-motion` fallbacks).
+3. Connect `OceanScenery` into `applyChapterAtmosphere` in `www/js/main.js` so it automatically activates for Chapter 2 on both `#screen-game` and `#screen-levels`.
+4. Mirror assets to the Android capacitor assets folder (`android/app/src/main/assets/public/`).
+5. Run linting and build validation.

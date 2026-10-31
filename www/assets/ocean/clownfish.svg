@@ -1,0 +1,293 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%">
+  <defs>
+    <!-- Animations -->
+    <style>
+      #whole-fish {
+        animation: fishFloat 3.8s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 55% 50%;
+      }
+      #tail {
+        animation: tailWiggle 1.7s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 94% 50%;
+      }
+      #dorsal-fin {
+        animation: dorsalWave 2.8s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 40% 90%;
+      }
+      #pectoral-fin {
+        animation: pectoralFlutter 1.7s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: 30% 25%;
+      }
+      #pelvic-fins {
+        animation: pelvicIdle 2.5s ease-in-out infinite alternate;
+        transform-box: fill-box;
+        transform-origin: 50% 10%;
+      }
+
+      @keyframes fishFloat {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        35% { transform: translateY(-12px) rotate(-1.5deg); }
+        70% { transform: translateY(9px) rotate(1.2deg); }
+      }
+
+      @keyframes tailWiggle {
+        0%, 100% { transform: rotate(0deg) skewY(0deg) scaleX(1); }
+        32% { transform: rotate(7deg) skewY(4deg) scaleX(0.96); }
+        68% { transform: rotate(-7deg) skewY(-4deg) scaleX(0.96); }
+      }
+
+      @keyframes dorsalWave {
+        0%, 100% { transform: rotate(0deg) skewX(0deg); }
+        50% { transform: rotate(-4.5deg) skewX(3deg); }
+      }
+
+      @keyframes pectoralFlutter {
+        0%, 100% { transform: rotate(0deg) scale(1); }
+        35% { transform: rotate(-12deg) scale(0.95, 1.05); }
+        70% { transform: rotate(8deg) scale(1.03, 0.97); }
+      }
+
+      @keyframes pelvicIdle {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(5deg) skewX(-2deg); }
+      }
+    </style>
+
+    <!-- Filters for Glow & Gloss -->
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+    <filter id="cheekGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" />
+    </filter>
+
+    <!-- Elongated Oval Body Shading Gradients -->
+    <radialGradient id="bodyGrad" cx="70%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#ffb342" />
+      <stop offset="28%" stop-color="#ff7f16" />
+      <stop offset="68%" stop-color="#f54b14" />
+      <stop offset="90%" stop-color="#c92a10" />
+      <stop offset="100%" stop-color="#8a140f" />
+    </radialGradient>
+
+    <radialGradient id="bodyRimDark" cx="50%" cy="50%" r="50%">
+      <stop offset="78%" stop-color="#851610" stop-opacity="0" />
+      <stop offset="94%" stop-color="#881510" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#540808" stop-opacity="0.95" />
+    </radialGradient>
+
+    <!-- White Stripe Gradient -->
+    <linearGradient id="stripeGrad" x1="0%" y1="0%" x2="70%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="75%" stop-color="#f8fafc" />
+      <stop offset="90%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+
+    <!-- Jelly / Candy Fin Gradients -->
+    <linearGradient id="finPinkGrad" x1="0%" y1="100%" x2="60%" y2="0%">
+      <stop offset="0%" stop-color="#d63f68" />
+      <stop offset="30%" stop-color="#f2667d" />
+      <stop offset="70%" stop-color="#ff9999" />
+      <stop offset="90%" stop-color="#ffc2be" />
+      <stop offset="100%" stop-color="#fff0ea" />
+    </linearGradient>
+
+    <linearGradient id="tailGrad" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" stop-color="#c93863" />
+      <stop offset="25%" stop-color="#ea576f" />
+      <stop offset="65%" stop-color="#ff898b" />
+      <stop offset="88%" stop-color="#ffb7a8" />
+      <stop offset="100%" stop-color="#ffe6d9" />
+    </linearGradient>
+
+    <linearGradient id="pectoralGrad" x1="10%" y1="10%" x2="90%" y2="90%">
+      <stop offset="0%" stop-color="#ffb5b0" />
+      <stop offset="45%" stop-color="#f7778b" />
+      <stop offset="85%" stop-color="#d94165" />
+      <stop offset="100%" stop-color="#a81f44" />
+    </linearGradient>
+
+    <!-- Big Anime Eye Gradients -->
+    <radialGradient id="eyeSclera" cx="45%" cy="38%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="75%" stop-color="#f1f5f9" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </radialGradient>
+
+    <radialGradient id="eyeIris" cx="42%" cy="36%" r="56%">
+      <stop offset="0%" stop-color="#5b7fff" />
+      <stop offset="35%" stop-color="#2d3f9f" />
+      <stop offset="70%" stop-color="#141757" />
+      <stop offset="92%" stop-color="#0a0b2e" />
+      <stop offset="100%" stop-color="#030414" />
+    </radialGradient>
+
+    <radialGradient id="eyeLavenderCrescent" cx="50%" cy="85%" r="50%">
+      <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#312e81" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Oval Body Clip for Stripes -->
+    <clipPath id="bodyClip">
+      <path d="M 188,315 C 188,212 278,145 400,145 C 516,145 568,215 568,320 C 568,422 510,482 400,482 C 278,482 188,418 188,315 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Animated Character Root -->
+  <g id="whole-fish">
+
+    <!-- ============================================================ -->
+    <!-- 1. TAIL FIN                                                  -->
+    <!-- ============================================================ -->
+    <g id="tail">
+      <path d="M 215,310 C 190,270 150,225 108,220 C 68,215 58,260 78,295 C 52,305 52,350 78,365 C 58,398 68,445 108,440 C 150,435 190,385 215,340 Z" fill="url(#tailGrad)" opacity="0.95" />
+      
+      <!-- Outer Glossy Rim Glow -->
+      <path d="M 200,285 C 170,245 138,225 108,220 C 68,215 58,260 78,295 C 52,305 52,350 78,365 C 58,398 68,445 108,440 C 138,435 170,410 200,365" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.85" />
+      <path d="M 200,285 C 170,245 138,225 108,220 C 68,215 58,260 78,295 C 52,305 52,350 78,365 C 58,398 68,445 108,440 C 138,435 170,410 200,365" fill="none" stroke="#ffa3b8" stroke-width="7" stroke-linecap="round" opacity="0.4" />
+
+      <!-- Interior Radiating Jelly Ruffle Ripples -->
+      <path d="M 205,305 C 168,275 130,260 98,255" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.55" />
+      <path d="M 208,322 C 162,320 124,325 88,330" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.6" />
+      <path d="M 205,340 C 168,370 130,385 98,400" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.55" />
+
+      <!-- Specular Gloss Drops on Lobes -->
+      <ellipse cx="85" cy="255" rx="14" ry="9" transform="rotate(-20 85 255)" fill="#ffffff" opacity="0.75" filter="url(#softGlow)" />
+      <ellipse cx="74" cy="330" rx="12" ry="7" fill="#ffffff" opacity="0.75" filter="url(#softGlow)" />
+      <ellipse cx="88" cy="405" rx="14" ry="9" transform="rotate(20 88 405)" fill="#ffffff" opacity="0.75" filter="url(#softGlow)" />
+    </g>
+
+    <!-- ============================================================ -->
+    <!-- 2. DORSAL FIN                                                -->
+    <!-- ============================================================ -->
+    <g id="dorsal-fin">
+      <path d="M 225,268 C 218,212 250,158 298,146 C 326,140 348,150 365,138 C 392,118 440,126 456,168 C 466,192 462,218 450,235 C 378,190 298,215 225,268 Z" fill="url(#finPinkGrad)" opacity="0.95" />
+      
+      <!-- Luminous Top Edge -->
+      <path d="M 235,236 C 235,190 268,155 304,150 C 330,146 348,152 368,142 C 394,126 440,134 452,172 C 458,190 454,210 445,228" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" opacity="0.9" />
+      
+      <!-- Internal Soft Rib Glow -->
+      <path d="M 288,195 C 310,165 342,162 374,168" fill="none" stroke="#fff0f5" stroke-width="2.5" stroke-linecap="round" opacity="0.7" />
+      <ellipse cx="330" cy="162" rx="16" ry="7" transform="rotate(-10 330 162)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+      <ellipse cx="414" cy="152" rx="20" ry="8" transform="rotate(12 414 152)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+    </g>
+
+    <!-- ============================================================ -->
+    <!-- 3. PELVIC & ANAL FINS                                        -->
+    <!-- ============================================================ -->
+    <g id="pelvic-fins">
+      <!-- Anal Fin (Rear Bottom) -->
+      <path d="M 235,395 C 230,438 260,480 312,485 C 340,488 360,470 360,446 C 318,442 276,422 235,395 Z" fill="url(#finPinkGrad)" opacity="0.9" />
+      <path d="M 242,415 C 246,452 278,478 318,480 C 336,482 350,474 354,456" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
+
+      <!-- Pelvic Fin (Forward Bottom Droplet) -->
+      <path d="M 390,465 C 390,515 422,545 458,540 C 484,535 494,506 486,470 C 452,484 416,480 390,465 Z" fill="url(#finPinkGrad)" opacity="0.95" />
+      <path d="M 406,484 C 412,520 436,538 460,534 C 478,530 484,510 480,486" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.85" />
+      <ellipse cx="448" cy="520" rx="16" ry="8" transform="rotate(-15 448 520)" fill="#ffffff" opacity="0.75" filter="url(#softGlow)" />
+    </g>
+
+    <!-- ============================================================ -->
+    <!-- 4. ELONGATED OVAL ORANGE BODY & CLIPPED WHITE STRIPES        -->
+    <!-- ============================================================ -->
+    <g id="body-group">
+      <!-- Outer Darker Outline/Bevel Base Shape (Elongated horizontally) -->
+      <path d="M 188,315 C 188,212 278,145 400,145 C 516,145 568,215 568,320 C 568,422 510,482 400,482 C 278,482 188,418 188,315 Z" fill="#7a140d" />
+
+      <!-- Inner Glowing Orange Body -->
+      <path d="M 191,315 C 191,216 280,150 400,150 C 514,150 563,218 563,320 C 563,418 506,478 400,478 C 280,478 191,414 191,315 Z" fill="url(#bodyGrad)" />
+
+      <!-- STRIPES CLIPPED TO OVAL BODY -->
+      <g clip-path="url(#bodyClip)">
+        <!-- STRIPE 1: Rear / Tail Base Stripe -->
+        <g id="stripe-rear">
+          <path d="M 226,220 C 248,248 256,318 234,402 L 272,422 C 298,332 288,248 262,200 Z" fill="#881510" opacity="0.65" />
+          <path d="M 230,225 C 250,252 258,318 238,398 L 268,415 C 292,332 284,252 258,206 Z" fill="url(#stripeGrad)" />
+        </g>
+
+        <!-- STRIPE 2: Middle Body Stripe (Signature Nemo Bulge) -->
+        <g id="stripe-mid">
+          <path d="M 326,145 C 382,220 388,358 332,476 L 386,486 C 448,370 440,228 384,145 Z" fill="#881510" opacity="0.65" />
+          <path d="M 330,148 C 385,222 390,358 336,472 L 380,482 C 440,370 432,230 378,148 Z" fill="url(#stripeGrad)" />
+        </g>
+
+        <!-- STRIPE 3: Head / Eye Front Stripe -->
+        <g id="stripe-front">
+          <path d="M 454,160 C 496,222 502,345 458,468 L 508,458 C 560,352 552,235 504,170 Z" fill="#881510" opacity="0.65" />
+          <path d="M 458,164 C 499,226 504,345 462,464 L 502,454 C 552,352 544,236 500,174 Z" fill="url(#stripeGrad)" />
+        </g>
+      </g>
+
+      <!-- Oval Inner Shadow / Rim Depth Overlay -->
+      <path d="M 191,315 C 191,216 280,150 400,150 C 514,150 563,218 563,320 C 563,418 506,478 400,478 C 280,478 191,414 191,315 Z" fill="url(#bodyRimDark)" />
+
+      <!-- Candy Gloss Highlights on Spine/Forehead -->
+      <ellipse cx="452" cy="172" rx="36" ry="10" transform="rotate(-15 452 172)" fill="#ffffff" opacity="0.65" filter="url(#softGlow)" />
+      <path d="M 382,158 C 418,150 460,158 486,176 C 460,166 418,160 382,166 Z" fill="#ffffff" opacity="0.8" />
+    </g>
+
+    <!-- ============================================================ -->
+    <!-- 5. CHEEK & SNOUT DETAILS                                     -->
+    <!-- ============================================================ -->
+    <g id="cheek-and-face">
+      <!-- Cute Glossy Oval Cheek Blush -->
+      <ellipse cx="490" cy="385" rx="22" ry="14" fill="#ff7f50" opacity="0.85" filter="url(#cheekGlow)" />
+      <ellipse cx="488" cy="383" rx="14" ry="7" fill="#ffffff" opacity="0.45" />
+
+      <!-- Tiny Smiling Mouth -->
+      <path d="M 540,368 C 550,376 560,373 566,366" fill="none" stroke="#75130b" stroke-width="4.5" stroke-linecap="round" />
+    </g>
+
+    <!-- ============================================================ -->
+    <!-- 6. BIG ANIME-STYLE EYE                                       -->
+    <!-- ============================================================ -->
+    <g id="eye">
+      <!-- Sclera / Eye Base -->
+      <ellipse cx="498" cy="285" rx="46" ry="52" transform="rotate(4 498 285)" fill="url(#eyeSclera)" />
+      
+      <!-- Outer Socket Shadow Line -->
+      <path d="M 460,265 C 478,235 525,240 544,275" fill="none" stroke="#a32a12" stroke-width="4" stroke-linecap="round" opacity="0.6" />
+
+      <!-- Iris Group -->
+      <ellipse cx="502" cy="288" rx="41" ry="46" transform="rotate(4 502 288)" fill="url(#eyeIris)" />
+      
+      <!-- Bottom Luminous Lavender / Violet Crescent Reflection -->
+      <path d="M 472,298 C 478,322 500,332 532,328 C 515,312 490,305 472,298 Z" fill="url(#eyeLavenderCrescent)" />
+
+      <!-- Deep Inner Pupil -->
+      <ellipse cx="503" cy="286" rx="30" ry="34" transform="rotate(4 503 286)" fill="#030414" />
+
+      <!-- Big Glossy Catchlight (Top-Left) -->
+      <ellipse cx="518" cy="265" rx="14" ry="16" transform="rotate(-15 518 265)" fill="#ffffff" />
+
+      <!-- Secondary Catchlights -->
+      <circle cx="485" cy="305" r="7.5" fill="#ffffff" opacity="0.95" />
+      <circle cx="528" cy="300" r="4.5" fill="#ffffff" opacity="0.85" />
+    </g>
+
+    <!-- ============================================================ -->
+    <!-- 7. PECTORAL FIN                                              -->
+    <!-- ============================================================ -->
+    <g id="pectoral-fin">
+      <path d="M 345,335 C 335,330 310,345 305,380 C 300,418 322,458 350,465 C 378,472 405,445 408,410 C 410,368 375,340 345,335 Z" fill="url(#pectoralGrad)" opacity="0.96" />
+
+      <!-- Luminous Rim Stroke -->
+      <path d="M 335,335 C 312,345 302,382 305,418 C 310,448 330,465 352,465 C 375,465 402,442 406,410 C 408,375 385,345 355,336" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.85" />
+      <path d="M 335,335 C 312,345 302,382 305,418 C 310,448 330,465 352,465 C 375,465 402,442 406,410 C 408,375 385,345 355,336" fill="none" stroke="#ffa3b8" stroke-width="6" stroke-linecap="round" opacity="0.35" />
+
+      <!-- Jelly Shell Flutes -->
+      <path d="M 352,352 C 340,385 335,420 338,448" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+      <path d="M 362,355 C 360,390 365,425 372,448" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.55" />
+
+      <!-- Front Specular Gloss Bubble -->
+      <ellipse cx="338" cy="365" rx="16" ry="10" transform="rotate(-15 338 365)" fill="#ffffff" opacity="0.8" filter="url(#softGlow)" />
+    </g>
+
+  </g>
+</svg>
