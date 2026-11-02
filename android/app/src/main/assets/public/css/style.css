@@ -1181,6 +1181,18 @@ button { -webkit-touch-callout: none; }
 .motion-warp.surging .layer-1 .stage-svg, .motion-warp.peaking .layer-1 .stage-svg, .motion-warp.receding .layer-1 .stage-svg { animation: stageLayerMotion1 3s ease-in-out infinite alternate; }
 .motion-warp .wave-backdrop { background: rgba(6, 2, 18, 0.9); }
 
+/* --- transition performance ---
+   While a chapter transition runs, the scenery under the stage stops animating; while the
+   stage fully covers the screen it is not rendered at all (that is when the new level and
+   scenery are built). Lite mode also drops the particles and the per-layer motion. */
+body.chapter-transitioning .ocean-layer *, body.chapter-transitioning .chapter-particles *, body.chapter-transitioning .chapter-scenery *, body.chapter-transitioning .home-bg::before, body.chapter-transitioning .home-bg::after { animation-play-state: paused !important; }
+body.chapter-covered .ocean-layer, body.chapter-covered .chapter-particles, body.chapter-covered .chapter-scenery, body.chapter-covered .chapter-foreground, body.chapter-covered .board-wrap, body.chapter-covered .level-grid { visibility: hidden !important; }
+body.fx-lite .sweep-elem { display: none !important; }
+body.fx-lite .transition-elem-layer { transition: none !important; transform: none !important; }
+body.fx-lite .stage-svg { animation: none !important; }
+body.fx-lite .wave-card-icon, body.fx-lite .wave-card-halo { animation: none !important; }
+body.fx-lite .chapter-wave-card { transition-duration: .25s, .3s; }
+
 /* --- particles --- */
 .wave-bubbles { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; transition: opacity 0.5s ease; }
 .chapter-wave-transition.receding .wave-bubbles { opacity: 0; }
@@ -1266,7 +1278,8 @@ button { -webkit-touch-callout: none; }
   border: 1.5px solid rgba(56, 189, 248, 0.45);
   border-radius: 28px;
   padding: 28px 24px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px rgba(56, 189, 248, 0.35);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 189, 248, 0.35);
+  will-change: transform, opacity;
 }
 .chapter-wave-transition.surging .chapter-wave-card,
 .chapter-wave-transition.peaking .chapter-wave-card { opacity: 1; transform: translate(-50%, -50%) scale(1); }
@@ -1304,7 +1317,6 @@ button { -webkit-touch-callout: none; }
 .wave-card-icon {
   line-height: 1;
   color: #fff;
-  filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.7));
   animation: waveIconBob 2s ease-in-out infinite alternate;
   z-index: 2;
 }
@@ -1327,16 +1339,16 @@ button { -webkit-touch-callout: none; }
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.4);
 }
 .wave-card-sub { font-size: 14px; font-weight: 700; color: #e6f6ff; margin: 0; line-height: 1.45; }
-.chapter-wave-transition.theme-meadow .chapter-wave-card { border-color: rgba(94, 226, 154, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(94, 226, 154, 0.35); }
-.chapter-wave-transition.theme-ocean .chapter-wave-card { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(56, 189, 248, 0.35); }
-.chapter-wave-transition.theme-frost .chapter-wave-card { border-color: rgba(186, 230, 253, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(186, 230, 253, 0.45); }
-.chapter-wave-transition.theme-canyon .chapter-wave-card { border-color: rgba(251, 146, 60, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(234, 88, 12, 0.45); }
-.chapter-wave-transition.theme-candy .chapter-wave-card { border-color: rgba(244, 114, 182, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(244, 114, 182, 0.45); }
-.chapter-wave-transition.theme-jungle .chapter-wave-card { border-color: rgba(74, 222, 128, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(74, 222, 128, 0.40); }
-.chapter-wave-transition.theme-volcano .chapter-wave-card { border-color: rgba(239, 68, 68, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(239, 68, 68, 0.45); }
-.chapter-wave-transition.theme-night .chapter-wave-card { border-color: rgba(129, 140, 248, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(129, 140, 248, 0.40); }
-.chapter-wave-transition.theme-neon .chapter-wave-card { border-color: rgba(46, 240, 198, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(46, 240, 198, 0.45); }
-.chapter-wave-transition.theme-galaxy .chapter-wave-card { border-color: rgba(255, 209, 102, 0.55); box-shadow: 0 20px 50px rgba(0,0,0,0.6), 0 0 35px rgba(255, 209, 102, 0.45); }
+.chapter-wave-transition.theme-meadow .chapter-wave-card { border-color: rgba(94, 226, 154, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(94, 226, 154, 0.35); }
+.chapter-wave-transition.theme-ocean .chapter-wave-card { border-color: rgba(56, 189, 248, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(56, 189, 248, 0.35); }
+.chapter-wave-transition.theme-frost .chapter-wave-card { border-color: rgba(186, 230, 253, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(186, 230, 253, 0.45); }
+.chapter-wave-transition.theme-canyon .chapter-wave-card { border-color: rgba(251, 146, 60, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(234, 88, 12, 0.45); }
+.chapter-wave-transition.theme-candy .chapter-wave-card { border-color: rgba(244, 114, 182, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(244, 114, 182, 0.45); }
+.chapter-wave-transition.theme-jungle .chapter-wave-card { border-color: rgba(74, 222, 128, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(74, 222, 128, 0.40); }
+.chapter-wave-transition.theme-volcano .chapter-wave-card { border-color: rgba(239, 68, 68, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(239, 68, 68, 0.45); }
+.chapter-wave-transition.theme-night .chapter-wave-card { border-color: rgba(129, 140, 248, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(129, 140, 248, 0.40); }
+.chapter-wave-transition.theme-neon .chapter-wave-card { border-color: rgba(46, 240, 198, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(46, 240, 198, 0.45); }
+.chapter-wave-transition.theme-galaxy .chapter-wave-card { border-color: rgba(255, 209, 102, 0.55); box-shadow: 0 10px 22px rgba(0,0,0,0.5), 0 0 0 1px rgba(255, 209, 102, 0.45); }
 
 @media (prefers-reduced-motion: reduce) {
   .chapter-wave-transition *, .chapter-wave-transition { animation: none !important; transition-duration: 0.2s !important; }

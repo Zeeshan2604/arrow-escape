@@ -857,7 +857,7 @@ export function playChapterWaveTransition(toChapter, onDone) {
   const cardEl = $('chapter-wave-card');
   if (cardEl) {
     cardEl.style.borderColor = cfg.cardBorder;
-    cardEl.style.boxShadow = `0 20px 50px rgba(0, 0, 0, 0.6), 0 0 35px ${cfg.cardShadow}`;
+    cardEl.style.boxShadow = `0 10px 22px rgba(0, 0, 0, 0.5), 0 0 0 1px ${cfg.cardShadow}`;
   }
 
   // Remove theme classes and assign current
@@ -874,6 +874,7 @@ export function playChapterWaveTransition(toChapter, onDone) {
   overlay.classList.remove('hidden', 'receding', 'peaking', 'surging');
   void overlay.offsetWidth;
   overlay.classList.add('surging');
+  document.body.classList.add('chapter-transitioning');
 
   // Mark chapter intro as seen
   Save.markIntro(toChapter);
@@ -905,6 +906,7 @@ export function playChapterWaveTransition(toChapter, onDone) {
     finishTransition();
     Sound.unlockAll && Sound.unlockAll();
     overlay.classList.add('skipping');
+    document.body.classList.remove('chapter-transitioning', 'chapter-covered');
     setTimeout(() => {
       overlay.classList.add('hidden');
       overlay.classList.remove('surging', 'peaking', 'receding', 'skipping');
@@ -918,6 +920,7 @@ export function playChapterWaveTransition(toChapter, onDone) {
     if (isSkipping) return;
     overlay.classList.remove('surging');
     overlay.classList.add('peaking');
+    document.body.classList.add('chapter-covered');
     finishTransition();
   }, 850);
 
@@ -926,12 +929,14 @@ export function playChapterWaveTransition(toChapter, onDone) {
     if (isSkipping) return;
     overlay.classList.remove('peaking');
     overlay.classList.add('receding');
+    document.body.classList.remove('chapter-covered');
     Sound.unlockAll && Sound.unlockAll();
   }, 1950);
 
   // Fully hide overlay after receding
   waveTransitionTimer = setTimeout(() => {
     if (isSkipping) return;
+    document.body.classList.remove('chapter-transitioning', 'chapter-covered');
     overlay.classList.add('hidden');
     overlay.classList.remove('surging', 'peaking', 'receding');
     overlay.onclick = null;
